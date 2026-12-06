@@ -2,8 +2,13 @@ package com.tryjumping1993.magicpizzacats
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -14,12 +19,18 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.widget.FrameLayout
 import android.window.OnBackInvokedDispatcher
+import androidx.core.content.FileProvider
+import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private var backInProgress = false
     private var exitDialog: AlertDialog? = null
+    private var updater: ReleaseUpdater? = null
+    private var updateReply: JavaScriptReplyProxy? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,9 +73,9 @@ class MainActivity : Activity() {
             }
         }
 
-        WebView.setWebContentsDebuggingEnabled(
-            applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0,
-        )
+        val isDebug = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        WebView.setWebContentsDebuggingEnabled(isDebug)
+        if (!isDebug) connectUpdater()
         root.addView(webView, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -82,6 +93,56 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         webView.onResume()
+        updater?.check()
+    }
+
+    private fun connectUpdater() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
+        val releaseUpdater = ReleaseUpdater(this) { state -> updateReply?.postMessage(state.json()) }
+        updater = releaseUpdater
+        WebViewCompat.addWebMessageListener(webView, "mpcUpdates", setOf(GAME_ORIGIN)) { _, message, origin, isMainFrame, reply ->
+            if (!isMainFrame || origin.toString() != GAME_ORIGIN) return@addWebMessageListener
+            updateReply = reply
+            when (message.data) {
+                "status" -> reply.postMessage(releaseUpdater.state.json())
+                "check" -> releaseUpdater.check(force = true)
+                "install" -> requestUpdateInstall()
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun requestUpdateInstall() {
+        val releaseUpdater = updater ?: return
+        val apk = releaseUpdater.apkForInstall()
+        if (apk == null) {
+            releaseUpdater.check(force = true)
+            return
+        }
+
+        try {
+            if (!packageManager.canRequestPackageInstalls()) {
+                releaseUpdater.permissionNeeded()
+                startActivityForResult(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")), UPDATE_PERMISSION)
+                return
+            }
+            val uri = FileProvider.getUriForFile(this, "$packageName.updates", apk)
+            startActivity(Intent(Intent.ACTION_INSTALL_PACKAGE, uri).apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            })
+        } catch (_: ActivityNotFoundException) {
+            releaseUpdater.installationFailed()
+        } catch (_: SecurityException) {
+            releaseUpdater.installationFailed()
+        }
+    }
+
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == UPDATE_PERMISSION && packageManager.canRequestPackageInstalls()) {
+            requestUpdateInstall()
+        }
     }
 
     override fun onPause() {
@@ -128,6 +189,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        updater?.close()
+        updateReply = null
         exitDialog?.dismiss()
         (webView.parent as FrameLayout).removeView(webView)
         webView.destroy()
@@ -135,6 +198,8 @@ class MainActivity : Activity() {
     }
 
     private companion object {
-        const val GAME_URL = "https://appassets.androidplatform.net/assets/game/index.html"
+        const val GAME_ORIGIN = "https://appassets.androidplatform.net"
+        const val GAME_URL = "$GAME_ORIGIN/assets/game/index.html"
+        const val UPDATE_PERMISSION = 400
     }
 }

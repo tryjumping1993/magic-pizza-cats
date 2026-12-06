@@ -7,6 +7,8 @@ const settings = document.getElementById('settings');
 const inspect = document.getElementById('card-inspect');
 const sound = document.getElementById('sound-enabled');
 const volume = document.getElementById('sound-volume');
+const updateBridge = window.mpcUpdates;
+let updateState = null;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[char]));
@@ -118,7 +120,8 @@ function home() {
     choice('adventure', 'Adventure', ' style="--tile:#b75637"') +
     choice('duel', 'Duel', ' style="--tile:#7764ba"') +
     choice('decks', 'Decks', ' style="--tile:#46734e"') +
-    choice('help', 'Help', ' style="--tile:#88673b"') + '</div></div>';
+    choice('help', 'Help', ' style="--tile:#88673b"') + '</div>' +
+    (hasUpdate() ? choice('install-app-update', 'Install v' + updateState.available, '', 'mpc-secondary') : '') + '</div>';
 }
 
 function updateScreen() {
@@ -381,6 +384,7 @@ function handleClick(event) {
   const { id, uid } = button.dataset;
   if (['home', 'adventure', 'duel', 'decks', 'help'].includes(action)) navigate(action);
   else if (action === 'settings') settings.showModal();
+  else if (action === 'install-app-update') updateBridge?.postMessage('install');
   else if (action === 'new-deck') startEditor();
   else if (action === 'edit-deck') startEditor(decks.find(deck => deck.id === id));
   else if (action === 'close-editor') { draft = null; editorError = ''; updateScreen(); }
@@ -482,5 +486,36 @@ window.magicPizzaCatsBack = () => {
   navigate('home');
   return true;
 };
+
+function hasUpdate() {
+  return Boolean(updateState?.available && ['ready', 'permission', 'install_failed'].includes(updateState.status));
+}
+
+if (updateBridge) {
+  const panel = document.getElementById('app-updates');
+  const status = document.getElementById('update-status');
+  const check = document.getElementById('check-update');
+  const install = document.getElementById('install-update');
+  check.addEventListener('click', () => updateBridge.postMessage('check'));
+  install.addEventListener('click', () => updateBridge.postMessage('install'));
+  updateBridge.onmessage = (event) => {
+    updateState = JSON.parse(event.data);
+    const { available, installed, status: phase } = updateState;
+    status.textContent = {
+      checking: 'Checking…',
+      downloading: 'Downloading v' + available + '…',
+      current: 'Up to date · v' + installed,
+      ready: 'v' + available + ' ready to install',
+      permission: 'Allow installs in Android Settings',
+      failed: 'Could not check for updates',
+      install_failed: 'Could not open Android installer',
+    }[phase] || 'Installed v' + installed;
+    panel.hidden = false;
+    check.disabled = phase === 'checking' || phase === 'downloading';
+    install.hidden = !hasUpdate();
+    if (route === 'home') updateScreen();
+  };
+  updateBridge.postMessage('status');
+}
 
 navigate('home');

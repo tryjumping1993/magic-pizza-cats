@@ -32,6 +32,12 @@ Use `./gradlew` on macOS or Linux. The Gradle wrapper downloads Gradle on the fi
 
 Android saves the current run and settings in the app's WebView storage. They persist when the app is closed and reopened. Clearing app data removes those saves.
 
+## In-app updates
+
+The signed Android app checks the public GitHub Releases feed on startup and when it returns to the foreground. After a successful check, automatic checks pause for six hours. When a newer release is available, the app downloads and verifies the APK in the background. Tap the install button on the home screen or under **App updates** in Settings, then confirm in Android's installer. Android may ask you to allow installs from Magic Pizza Cats the first time.
+
+Settings also has **Check now**. The updater accepts an APK for the current package with the same signing certificate and a higher version code. Players on earlier versions need to install v0.1.1 or later once.
+
 ## GitHub builds and releases
 
 Use the **Android build** workflow to build a debug APK on a GitHub-hosted Windows runner. Download the APK from the run's artifacts.

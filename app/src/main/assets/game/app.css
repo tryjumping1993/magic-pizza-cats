@@ -49,6 +49,10 @@ body { background: #1a0f09; color: #f9ecd2; font: 16px system-ui, sans-serif; }
 #settings form { display: grid; gap: 14px; }
 #settings h2 { margin: 0; font: 26px 'Jersey 15', monospace; color: #ffd97a; }
 #settings input { accent-color: #e0a626; }
+#app-updates { border-top: 1px solid #815536; padding-top: 10px; }
+#app-updates h3 { margin: 0; font: 22px "Jersey 15", monospace; color: #ffd97a; }
+#app-updates p { margin: 5px 0 10px; }
+.mpc-update-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 #settings button {
   justify-self: end;
   min-height: 40px;
