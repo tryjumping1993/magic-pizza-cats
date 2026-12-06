@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Magic Pizza Cats</string>
+    <string name="exit_game">Exit Magic Pizza Cats?</string>
+    <string name="keep_playing">Keep playing</string>
+    <string name="exit">Exit</string>
+</resources>

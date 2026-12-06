@@ -1,0 +1,67 @@
+@font-face {
+  font-family: 'Jersey 15';
+  src: url('fonts/Jersey15-Regular.ttf') format('truetype');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Press Start 2P';
+  src: url('fonts/PressStart2P-Regular.ttf') format('truetype');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Silkscreen';
+  src: url('fonts/Silkscreen-Regular.ttf') format('truetype');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Silkscreen';
+  src: url('fonts/Silkscreen-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
+
+html, body { height: 100%; margin: 0; }
+body { background: #1a0f09; color: #f9ecd2; font: 16px system-ui, sans-serif; }
+[hidden] { display: none !important; }
+.kds-cards-panel { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+.kds-cards-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 8px;
+}
+.kds-game-bar-chips { display: flex; flex: 1; justify-content: flex-end; gap: 8px; }
+.kds-cards-chip { white-space: nowrap; }
+.kds-cards-body { flex: 1 1 0; min-height: 0; overflow: auto; }
+.kds-cards-loading { text-align: center; margin: 20vh 12px 0; }
+.hs-resume { min-height: 100cqh; justify-content: center; }
+
+#settings {
+  width: min(280px, 80vw);
+  background: #35211a;
+  color: #f9ecd2;
+  border: 2px solid #ac7740;
+  border-radius: 8px;
+}
+#settings::backdrop { background: #170a04c0; }
+#settings form { display: grid; gap: 14px; }
+#settings h2 { margin: 0; font: 26px 'Jersey 15', monospace; color: #ffd97a; }
+#settings input { accent-color: #e0a626; }
+#settings button {
+  justify-self: end;
+  min-height: 40px;
+  padding-inline: 16px;
+  font: inherit;
+  color: #1a0f09;
+  background: #ffd97a;
+  border: 0;
+  border-radius: 4px;
+}
+
+@media (max-width: 480px) {
+  .kds-cards-bar { gap: 4px; padding-inline: 4px; }
+  .kds-cards-brand { max-width: 110px; }
+  .kds-cards-panel .kds-cards-bar > .kds-game-bar-chips { gap: 3px; }
+}

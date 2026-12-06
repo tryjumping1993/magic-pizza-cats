@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1a0f09">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:">
+  <title>Magic Pizza Cats</title>
+  <link rel="stylesheet" href="kds_cards_hd.css">
+  <link rel="stylesheet" href="app.css">
+  <script defer src="kds_cards_acts.js"></script>
+  <script defer src="kds_cards.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <main id="kds-cards-panel" class="kds-cards-panel" aria-label="Magic Pizza Cats">
+    <header class="kds-cards-bar">
+      <span class="kds-cards-brand">Magic Pizza Cats</span>
+      <span class="kds-game-bar-chips">
+        <span id="kds-cards-stage" class="kds-cards-chip" hidden></span>
+        <span id="kds-cards-hp" class="kds-cards-chip kds-cards-chip-hp" hidden></span>
+        <span id="kds-cards-coins" class="kds-cards-chip kds-cards-chip-coin" hidden></span>
+        <span id="kds-cards-rerolls" class="kds-cards-chip kds-cards-chip-reroll" hidden></span>
+      </span>
+      <button id="kds-cards-settings-btn" class="kds-game-gear" type="button" aria-label="Game settings">⚙</button>
+    </header>
+    <div id="kds-cards-body" class="kds-cards-body">
+      <p class="kds-cards-loading" role="status">Shuffling the deck…</p>
+    </div>
+  </main>
+  <dialog id="settings">
+    <form method="dialog">
+      <h2>Game settings</h2>
+      <label><input id="sound-enabled" type="checkbox"> Sound effects</label>
+      <label for="sound-volume">Volume</label>
+      <input id="sound-volume" type="range" min="0" max="100">
+      <button>Done</button>
+    </form>
+  </dialog>
+</body>
+</html>
