@@ -1,0 +1,68 @@
+name: Android release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == 'tryjumping1993/magic-pizza-cats' && github.event.deleted == false
+    runs-on: magic-pizza-cats-release
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Test, build, and verify both APKs
+        run: ./scripts/build-release.ps1 -Tag $env:GITHUB_REF_NAME
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: MagicPizzaCats-Android-${{ github.ref_name }}
+          path: build/release-assets/${{ github.ref_name }}/*.apk
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $ref = "refs/tags/$tag"
+          $checkedOut = git rev-parse HEAD
+          if ($LASTEXITCODE) { throw 'Could not identify the built commit.' }
+          $remote = @(git ls-remote origin $ref "$ref^{}")
+          if ($LASTEXITCODE -or !$remote) { throw 'The release tag could not be found on GitHub.' }
+          $refs = @{}
+          foreach ($line in $remote) {
+            $sha, $name = $line -split '\s+', 2
+            $refs[$name] = $sha
+          }
+          $taggedCommit = $refs["$ref^{}"] ?? $refs[$ref]
+          if ($taggedCommit -ne $checkedOut) { throw 'The remote tag moved after checkout.' }
+
+          $apks = @(Get-ChildItem "build/release-assets/$tag" -Filter '*.apk')
+          $existing = gh release view $tag --repo $env:GITHUB_REPOSITORY --json assets,isDraft 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            $release = $existing | ConvertFrom-Json
+            $missing = $apks.Name | Where-Object { $_ -notin $release.assets.name }
+            if ($release.isDraft -or $missing) { throw 'This tag already has an incomplete release that needs review.' }
+            Write-Host "Release $tag is already published with both APKs."
+            exit 0
+          }
+
+          $version = $tag.Substring(1)
+          gh release create $tag @($apks.FullName) --repo $env:GITHUB_REPOSITORY --verify-tag --generate-notes --title "Magic Pizza Cats $version"
+          if ($LASTEXITCODE) { throw 'GitHub Release could not be published.' }

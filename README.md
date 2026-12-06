@@ -25,10 +25,12 @@ Use `./gradlew` on macOS or Linux. The Gradle wrapper downloads Gradle on the fi
 
 Android saves the current run and settings in the app's WebView storage. They persist when the app is closed and reopened. Clearing app data removes those saves.
 
-## GitHub builds
+## GitHub builds and releases
 
-Run the **Android build** workflow manually to download a debug APK from the run's artifacts. Pushing a version tag of the form `vX.Y.Z` builds and verifies both APKs, then attaches them to the GitHub Release. Version codes use `X × 1,000,000 + Y × 1,000 + Z`.
+Use the **Android build** workflow to build a debug APK on a GitHub-hosted Windows runner. Download the APK from the run's artifacts.
 
-Before a signed release, generate a dedicated Android PKCS#12 keystore and keep a backup outside the repo. Set the repository variable `MPC_SIGNING_KEY_ALIAS` and the Actions secrets `MPC_KEYSTORE_BASE64`, `MPC_SIGNING_STORE_PASSWORD`, and `MPC_SIGNING_KEY_PASSWORD`. The workflow reconstructs the keystore in its temporary directory. A local `assembleRelease` without signing credentials produces an unsigned APK.
+A push of a version tag such as v0.1.0 automatically builds on the self-hosted Windows runner and publishes a GitHub Release with the signed release APK and a debug APK. Version codes use X × 1,000,000 + Y × 1,000 + Z. The tag must include the release workflow.
 
-See [Android port notes](docs/android-port.md) for provenance and the release asset naming convention.
+On the release PC, run scripts/setup-runner.ps1 from PowerShell 7 to provision the dedicated runner with the existing JDK, Android SDK, and Node.js. Its Windows scheduled task starts at sign-in. The runner accepts version-tag pushes for this repository and workflow.
+
+See [Release runner](docs/release-runner.md) for maintenance and signing-key backup. See [Android port notes](docs/android-port.md) for provenance and the artifact naming convention.

@@ -1,8 +1,6 @@
 name: Android build
 
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -13,8 +11,9 @@ jobs:
     if: github.repository == 'tryjumping1993/magic-pizza-cats'
     runs-on: windows-2025
     timeout-minutes: 30
-    permissions:
-      contents: write
+    defaults:
+      run:
+        shell: pwsh
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -26,29 +25,8 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
-      - name: Version
-        id: version
-        shell: pwsh
-        run: |
-          if ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF_TYPE -eq 'tag') {
-            if ($env:GITHUB_REF_NAME -cnotmatch '^v(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})$') {
-              throw 'Tag releases as vX.Y.Z, with minor and patch between 0 and 999.'
-            }
-            $name = $env:GITHUB_REF_NAME.Substring(1)
-            $code = [int]$Matches[1] * 1000000 + [int]$Matches[2] * 1000 + [int]$Matches[3]
-            if ($code -lt 1 -or $code -gt 2100000000) { throw 'Version code outside Android limits.' }
-            $label = "MagicPizzaCats-Android-$env:GITHUB_REF_NAME"
-          } else {
-            $name = "dev.$env:GITHUB_RUN_NUMBER"
-            $code = [int]$env:GITHUB_RUN_NUMBER
-            $label = "MagicPizzaCats-Android-$name"
-          }
-          "name=$name" >> $env:GITHUB_OUTPUT
-          "code=$code" >> $env:GITHUB_OUTPUT
-          "label=$label" >> $env:GITHUB_OUTPUT
 
       - name: Install Android SDK packages
-        shell: pwsh
         run: |
           & "$env:ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat" 'platforms;android-36' 'build-tools;36.0.0'
           if ($LASTEXITCODE) { throw 'Android SDK setup failed.' }
@@ -56,67 +34,18 @@ jobs:
       - name: Test game
         run: node --test
 
-      - name: Build debug APK
-        shell: pwsh
-        env:
-          APP_VERSION_NAME: ${{ steps.version.outputs.name }}
-          APP_VERSION_CODE: ${{ steps.version.outputs.code }}
-        run: .\gradlew.bat --no-daemon --console=plain testDebugUnitTest assembleDebug "-PversionName=$env:APP_VERSION_NAME" "-PversionCode=$env:APP_VERSION_CODE"
-
-      - name: Build signed release APK
-        if: github.event_name == 'push' && github.ref_type == 'tag'
-        shell: pwsh
-        env:
-          APP_VERSION_NAME: ${{ steps.version.outputs.name }}
-          APP_VERSION_CODE: ${{ steps.version.outputs.code }}
-          MPC_KEYSTORE_BASE64: ${{ secrets.MPC_KEYSTORE_BASE64 }}
-          MPC_SIGNING_KEY_ALIAS: ${{ vars.MPC_SIGNING_KEY_ALIAS }}
-          MPC_SIGNING_STORE_PASSWORD: ${{ secrets.MPC_SIGNING_STORE_PASSWORD }}
-          MPC_SIGNING_KEY_PASSWORD: ${{ secrets.MPC_SIGNING_KEY_PASSWORD }}
+      - name: Build and verify debug APK
         run: |
-          if (!$env:MPC_KEYSTORE_BASE64 -or !$env:MPC_SIGNING_KEY_ALIAS -or
-              !$env:MPC_SIGNING_STORE_PASSWORD -or !$env:MPC_SIGNING_KEY_PASSWORD) {
-            throw 'Configure the app release keystore and signing credentials.'
-          }
-          $env:MPC_SIGNING_STORE = Join-Path $env:RUNNER_TEMP 'magic-pizza-cats-release.p12'
-          try {
-            [IO.File]::WriteAllBytes($env:MPC_SIGNING_STORE, [Convert]::FromBase64String($env:MPC_KEYSTORE_BASE64))
-            Remove-Item Env:MPC_KEYSTORE_BASE64
-            .\gradlew.bat --no-daemon --console=plain assembleRelease "-PversionName=$env:APP_VERSION_NAME" "-PversionCode=$env:APP_VERSION_CODE"
-            if ($LASTEXITCODE) { throw 'Release build failed.' }
-          } finally {
-            if (Test-Path -LiteralPath $env:MPC_SIGNING_STORE) {
-              Remove-Item -LiteralPath $env:MPC_SIGNING_STORE
-            }
-          }
+          .\gradlew.bat --no-daemon --console=plain testDebugUnitTest assembleDebug "-PversionName=dev.$env:GITHUB_RUN_NUMBER" "-PversionCode=$env:GITHUB_RUN_NUMBER"
+          if ($LASTEXITCODE) { throw 'Android debug build failed.' }
 
-      - name: Verify and name APKs
-        shell: pwsh
-        env:
-          APK_LABEL: ${{ steps.version.outputs.label }}
-        run: |
-          New-Item -ItemType Directory -Path artifacts | Out-Null
-          Copy-Item app/build/outputs/apk/debug/app-debug.apk "artifacts/$env:APK_LABEL-debug.apk"
-          if ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF_TYPE -eq 'tag') {
-            Copy-Item app/build/outputs/apk/release/app-release.apk "artifacts/$env:APK_LABEL.apk"
-          }
-          foreach ($apk in Get-ChildItem artifacts -Filter '*.apk') {
-            & "$env:ANDROID_HOME/build-tools/36.0.0/apksigner.bat" verify --print-certs $apk.FullName
-            if ($LASTEXITCODE) { throw "Could not verify $($apk.Name)." }
-          }
+          $apk = "MagicPizzaCats-Android-dev.$env:GITHUB_RUN_NUMBER-debug.apk"
+          Copy-Item app/build/outputs/apk/debug/app-debug.apk $apk
+          & "$env:ANDROID_HOME/build-tools/36.0.0/apksigner.bat" verify --print-certs $apk
+          if ($LASTEXITCODE) { throw "APK signature verification failed: $apk" }
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: ${{ steps.version.outputs.label }}
-          path: artifacts/*.apk
+          name: MagicPizzaCats-Android-dev.${{ github.run_number }}
+          path: MagicPizzaCats-Android-dev.*-debug.apk
           if-no-files-found: error
-
-      - name: Publish tagged release
-        if: github.event_name == 'push' && github.ref_type == 'tag'
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          APP_VERSION_NAME: ${{ steps.version.outputs.name }}
-        run: |
-          $apks = @(Get-ChildItem artifacts -Filter '*.apk' | Select-Object -ExpandProperty FullName)
-          gh release create $env:GITHUB_REF_NAME @apks --verify-tag --generate-notes --title "Magic Pizza Cats $env:APP_VERSION_NAME"
