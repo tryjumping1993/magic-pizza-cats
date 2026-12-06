@@ -210,7 +210,8 @@ function startEditor(deck = null, copy = false) {
 function showCard(id) {
   if (!Object.hasOwn(E.CARDS, id)) return;
   const def = E.CARDS[id];
-  const description = route === 'duel' ? def.text.replace(/\bBoss\b/g, 'rival chef') : def.text;
+  const details = def.text || def.rule;
+  const description = route === 'duel' ? details.replace(/\bBoss\b/g, 'rival chef') : details;
   const keywords = (def.kw || []).map(key => E.KEYWORDS[key]?.label).filter(Boolean).join(' · ');
   inspect.querySelector('.mpc-inspect-content').innerHTML =
     '<figure' + colorStyle(def.color) + '>' + cardArt(def.id) + '</figure>' + '<h2>' + esc(def.name) + '</h2>' +

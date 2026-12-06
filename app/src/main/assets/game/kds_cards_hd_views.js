@@ -97,7 +97,7 @@ export function createCardsViews(engine) {
       (inst.enhancements || []).map(id => `hs-ed-${id}`),
       extraClass.split(/\s+/).filter(Boolean).map(name => name.replace(/^is-/, 'hs-')),
     );
-    const label = `${spec.name}, ${spec.kind === 'mana' ? 'free Pantry card' : spec.cost == null ? 'unplayable' : `${spec.cost} Heat${spec.pip ? `, including ${tone(spec.color).name} mana` : ''}`}${spec.kind === 'creature' ? `, ${spec.atk} attack, ${spec.hp} health` : ''}. ${spec.flavor}`;
+    const label = `${spec.name}, ${spec.kind === 'mana' ? 'free Pantry card' : spec.cost == null ? 'unplayable' : `${spec.cost} Heat${spec.pip ? `, including ${tone(spec.color).name} mana` : ''}`}${spec.kind === 'creature' ? `, ${spec.atk} attack, ${spec.hp} health` : ''}. ${spec.flavor || spec.rule}`;
     return `<button type="button" class="${esc(cls)}" style="${vars(spec.color)}${style}" aria-label="${esc(label)}"
         ${action ? `data-action="${esc(action)}" data-uid="${esc(inst.uid)}"` : ''} ${disabled ? 'disabled' : ''}${list('drops', drops)}${specAttr(spec)}>
         ${face(spec)}${priceHtml(priceTag)}

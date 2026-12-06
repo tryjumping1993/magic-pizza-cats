@@ -623,7 +623,6 @@
 }
 /* The Heat flame inside rule text, sized to the words around it. */
 .hs-heat { width: 1.1em; height: 1.1em; margin: 0 .03em; vertical-align: -.2em; }
-.hs-card.hs-kind-mana .hs-text { font-size: 19cqw; }
 .hs-ico-crown { --i: var(--px-ico-crown); }
 
 /* Its part in the fight, across the top; the number it shares with its foe. */

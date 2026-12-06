@@ -1501,7 +1501,7 @@ test('A Boss spell waits on the stack, and Curdle can counter it', () => {
   blank.combat.hand = [curdle];
   blank.combat.maxHeat = 2;
   refuel(blank.combat, 2);
-  assert.match(E.playCard(blank, curdle.uid).reason, /Nothing to counter/);
+  assert.match(E.playCard(blank, curdle.uid).reason, /No spell to counter/);
 });
 
 test('Flash springs a cat in on the Boss\'s turn, in time to block', () => {
@@ -1658,7 +1658,14 @@ test('HD-2D shows the stack, the priority button, abilities and the Pantry', asy
   assert.ok(views.card(stone, E.cardStats(stone, run)).includes('Enchantment'));
   const pantry = views.card(E.instantiateCard('pantry_red'), E.cardStats(E.instantiateCard('pantry_red'), run));
   assert.ok(pantry.includes('Pantry') && pantry.includes('hs-kind-mana') && !pantry.includes('class="hs-cost"'), 'a Pantry card is free and says so');
-  assert.ok(!/\bFree\b/.test(E.CARDS.pantry_red.rule) && pantry.includes('+1') && pantry.includes('hs-ico-fire') && !pantry.includes('max'), 'a Pantry card just says +1 and the Heat flame');
+  assert.ok(pantry.includes('+1 Max Heat, +1 Heat'), 'a Pantry card shows both Heat gains');
+  const preheat = E.instantiateCard('preheat');
+  const preheatStats = E.cardStats(preheat, run);
+  const preheatCard = views.card(preheat, preheatStats);
+  assert.match(preheatCard, /\+2 Max Heat, \+2 Heat/);
+  assert.match(preheatCard, /aria-label="[^"]*\+2 Max Heat, \+2 Heat/);
+  const preheatPreview = views.preview(views.cardSpec(preheat, preheatStats));
+  assert.equal((preheatPreview.match(/\+2 Max Heat, \+2 Heat/g) || []).length, 1);
   for (const id of ['pantry_red', 'pantry_white', 'pantry_green', 'pantry_black', 'pantry_blue']) assert.ok(!/\bFree\b/.test(E.CARDS[id].rule), `${id} rule`);
 });
 

@@ -325,7 +325,7 @@
       id: 'rival_flyer', title: 'A Rude Flyer', art: 'foe:dog',
       text: 'A flyer for a rival pizzeria is taped over your sign. It calls your crust “fine”.',
       choices: [
-        choice('crash', 'Crash their stall', 'Fight an Elite right now', 'Their champion steps out.', [{ type: 'fight', kind: 'elite' }]),
+        choice('crash', 'Crash their stall', 'Fight an Elite', 'Their champion steps out.', [{ type: 'fight', kind: 'elite' }]),
         choice('study', 'Study their menu', 'Gain a random card', 'Not bad. You are stealing that.', [{ type: 'card' }]),
         choice('tear', 'Tear it down', '+3 max HP', 'That felt very good.', [maxhp(3)]),
       ],
