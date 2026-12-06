@@ -65,3 +65,21 @@ body { background: #1a0f09; color: #f9ecd2; font: 16px system-ui, sans-serif; }
   .kds-cards-brand { max-width: 110px; }
   .kds-cards-panel .kds-cards-bar > .kds-game-bar-chips { gap: 3px; }
 }
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .hs-combat {
+    height: max(100cqh, 290px);
+    grid-template-rows: minmax(0, 18fr) minmax(0, 24fr) auto minmax(0, 24fr) minmax(0, 34fr);
+  }
+  .hs-bottom {
+    grid-template-columns: 42px minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: 'chef hand side';
+    gap: 6px;
+    padding: 2px 8px 4px;
+  }
+  .hs-chef { grid-area: chef; width: 42px; height: auto; margin: 0; }
+  .hs-hand { grid-area: hand; }
+  .hs-side { grid-area: side; }
+  .is-hd .hs-table .hs-layout-toggle { display: none; }
+}
