@@ -5,7 +5,6 @@
 // into the <canvas data-art> placeholders (kds_cards_pixel.js); frames and
 // buttons are pixel textures from kds_cards_pix_ui.js.
 //
-// Imported by kds_cards_hd.js with a ?v= query: bump it there when this changes.
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -35,7 +34,7 @@ export function unitArtKey(u) {
 const STOP_ICONS = { fight: 'swords', elite: 'skull', event: 'quest', shop: 'bag', rest: 'fire', treasure: 'chest', boss: 'crown' };
 
 export function createCardsViews(engine) {
-  const { COLORS, KEYWORDS, ENHANCEMENTS, CARDS, STARTER_DECKS, RELICS, MAX_RELICS, MIN_DECK, ACTS, EVENTS, STOPS, STRIKES, FLOORS } = engine;
+  const { COLORS, MANA_COLORS, manaPips, KEYWORDS, ENHANCEMENTS, CARDS, STARTER_DECKS, RELICS, MAX_RELICS, MIN_DECK, ACTS, EVENTS, STOPS, STRIKES, FLOORS } = engine;
   const tone = color => COLORS[color] || COLORS.iron;
   const vars = color => { const c = tone(color); return `--c:${c.hex};--cd:${c.dark};--cg:${c.glow};`; };
   // Names the pixel textures painted in this colour (kds_cards_pix_ui.js).
@@ -57,7 +56,7 @@ export function createCardsViews(engine) {
         <span class="hs-rarity"></span>
         <span class="hs-text${length > 38 ? ' hs-wordier' : length > 26 ? ' hs-wordy' : ''}"><span>${text}</span></span>
         <span class="hs-tribe">${esc(s.tribe)}</span>
-        ${s.cost == null ? '' : `<span class="hs-cost"><b>${s.cost}</b></span>`}
+        ${s.cost == null ? '' : `<span class="hs-cost"><b>${s.cost}</b>${s.pip ? `<i class="hs-cost-pip" aria-hidden="true"></i>` : ''}</span>`}
         ${creature ? `<span class="hs-atk"><b>${s.atk}</b></span><span class="hs-hp${s.hurt ? ' hs-hurt' : ''}"><b>${s.hp}</b></span>` : ''}
         ${s.hp != null && !creature ? `<span class="hs-hp"><b>${s.hp}</b></span>` : ''}
         ${s.loyalty != null ? `<span class="hs-loyal" title="Loyalty"><b>${s.loyalty}</b></span>` : ''}
@@ -74,7 +73,7 @@ export function createCardsViews(engine) {
   function cardSpec(inst, st) {
     return {
       art: `card:${st.def.id}`, name: st.def.name, color: st.def.color, kind: st.def.kind, rarity: st.def.rarity,
-      cost: st.def.kind === 'mana' ? null : st.cost, atk: st.def.kind === 'creature' ? st.atk : null, hp: st.def.kind === 'creature' ? st.hp : null, kw: st.kw,
+      cost: st.def.kind === 'mana' ? null : st.cost, pip: manaPips(st.def, st.cost), atk: st.def.kind === 'creature' ? st.atk : null, hp: st.def.kind === 'creature' ? st.hp : null, kw: st.kw,
       rule: st.def.rule || '', flavor: st.def.text, enh: inst.enhancements || [],
       tribe: st.def.kind === 'creature' ? (st.def.legendary ? 'Legendary Cat' : tone(st.def.color).name)
         : st.def.kind === 'walker' ? 'Walker' : st.def.kind === 'aura' ? 'Equip' : st.def.kind === 'curse' ? 'Curse' : st.def.kind === 'mana' ? 'Pantry'
@@ -98,7 +97,7 @@ export function createCardsViews(engine) {
       (inst.enhancements || []).map(id => `hs-ed-${id}`),
       extraClass.split(/\s+/).filter(Boolean).map(name => name.replace(/^is-/, 'hs-')),
     );
-    const label = `${spec.name}, ${spec.kind === 'mana' ? 'free Pantry card' : spec.cost == null ? 'unplayable' : `${spec.cost} Heat`}${spec.kind === 'creature' ? `, ${spec.atk} attack, ${spec.hp} health` : ''}. ${spec.flavor}`;
+    const label = `${spec.name}, ${spec.kind === 'mana' ? 'free Pantry card' : spec.cost == null ? 'unplayable' : `${spec.cost} Heat${spec.pip ? `, including ${tone(spec.color).name} mana` : ''}`}${spec.kind === 'creature' ? `, ${spec.atk} attack, ${spec.hp} health` : ''}. ${spec.flavor}`;
     return `<button type="button" class="${esc(cls)}" style="${vars(spec.color)}${style}" aria-label="${esc(label)}"
         ${action ? `data-action="${esc(action)}" data-uid="${esc(inst.uid)}"` : ''} ${disabled ? 'disabled' : ''}${list('drops', drops)}${specAttr(spec)}>
         ${face(spec)}${priceHtml(priceTag)}
@@ -520,20 +519,20 @@ export function createCardsViews(engine) {
   }
 
   // --- Title -----------------------------------------------------------------
-  function title(pausedAtMap) {
+  function title(pausedAtMap, customDecks = []) {
     if (pausedAtMap) {
       return `<div class="hs-table hs-title hs-resume">
         <h2 class="hs-heading"><span>Magic Pizza Cats</span></h2>
         <button type="button" class="hs-turn hs-hot" data-action="resume-run"><span>Resume Run</span></button>
       </div>`;
     }
-    const decks = STARTER_DECKS.map(d => `
+    const decks = [...STARTER_DECKS, ...customDecks].map(d => `
       <button type="button" class="hs-deck ${hue(d.colors[0])}" data-action="start-run" data-starter="${esc(d.id)}" style="${vars(d.colors[0])}">
         <span class="hs-box">
           <span class="hs-fan">${d.preview.map((id, i) => `<span class="hs-fan-card hs-fan-${i} ${hue(CARDS[id] && CARDS[id].color)}" style="${vars(CARDS[id] ? CARDS[id].color : 'iron')}">${art(`card:${id}`)}</span>`).join('')}</span>
           <span class="hs-deck-name">${esc(d.name)}</span>
           <span class="hs-orbs">${d.colors.map(c => `<i class="${hue(c)}" title="${esc(tone(c).name)}">${tone(c).icon}</i>`).join('')}</span>
-          <span class="hs-deck-desc">${esc(d.desc)}</span>
+          ${d.desc ? `<span class="hs-deck-desc">${esc(d.desc)}</span>` : ''}
           <span class="hs-play">Play</span>
         </span>
       </button>`).join('');
@@ -598,7 +597,14 @@ export function createCardsViews(engine) {
     const { run, c } = m;
     const sprite = c.bossSprite || c.bossId;
     // One crystal per point of maximum Heat; a mana cat can lift what is on hand above it.
-    const crystals = Array.from({ length: Math.max(c.maxHeat, c.heat) }, (_, i) => `<i class="hs-crystal${i < c.heat ? ' hs-full' : ''}${i >= c.maxHeat ? ' hs-over' : ''}"></i>`).join('');
+    const pools = MANA_COLORS.flatMap(color => Array(c.mana?.[color] || 0).fill(color));
+    if (c.mana?.wild) pools.unshift(...Array(c.mana.wild).fill('wild'));
+    const crystals = Array.from({ length: Math.max(c.maxHeat, c.heat) }, (_, index) => {
+      const color = pools[index];
+      const manaClass = color === 'wild' ? ' hs-mana-wild' : color ? ' hs-mana-colored' : '';
+      const style = color && color !== 'wild' ? ' style="--mana-color:' + tone(color).hex + '" title="' + tone(color).name + '"' : '';
+      return '<i class="hs-crystal' + (index < c.heat ? ' hs-full' : '') + manaClass + (index >= c.maxHeat ? ' hs-over' : '') + '"' + style + '></i>';
+    }).join('');
     const stackHtml = m.inBoss ? `<div class="hs-stack" aria-live="polite"><b class="hs-stack-head">${c.stack.length ? 'On the stack' : 'Priority'}</b>${
       c.stack.length ? c.stack.slice().reverse().map(item => `<span class="hs-stack-item"><i>${esc(c.bossName)}</i><b>${esc(item.name)}</b><small>${esc(item.text)}</small></span>`).join('') : `<span class="hs-stack-item"><small>${esc(engine.STOP_TEXT[c.stop] || 'Your turn to respond')}</small></span>`}</div>` : '';
     const stopLabel = { all: 'All', key: 'Key', off: 'Off' }[m.stopMode] || 'All';

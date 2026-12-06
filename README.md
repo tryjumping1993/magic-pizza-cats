@@ -1,6 +1,13 @@
 # Magic Pizza Cats
 
-An offline Android deck-builder. Pick a starter deck, stock Pantry cards to grow your oven's Heat, and battle rival pizzerias across five branching acts.
+Magic Pizza Cats is an Android deck-builder with a five-act offline Adventure and two-player online Duels.
+
+- **Adventure** uses a starter or saved custom deck. The game saves your current run on the device.
+- **Decks** opens the collection and deck builder. Save 16 cards, including 6–10 Pantry cards, for either mode.
+- **Duel** lets one player host and share a room code. The second player joins with their own deck. The host validates moves, and each player sees only their own hand.
+- **Help** covers combat, deck limits, and the five ingredient mana colors. Pantry cards create colored Heat and the oven supplies one wild mana each turn.
+
+Duels use WebRTC with PeerJS Cloud for signaling and relay where needed, so both players need internet access and a compatible WebView. A match ends when its peer connection closes. The bundled PeerJS 1.5.5 client is MIT-licensed. [PeerJS](https://peerjs.com/client/getting-started)
 
 ## Build and install
 

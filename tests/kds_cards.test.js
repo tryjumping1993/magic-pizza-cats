@@ -53,10 +53,16 @@ function visit(run, type, rng = seeded(7)) {
   throw new Error(`no ${type} on any map`);
 }
 
+// Give synthetic encounters enough wild mana for tests of mechanics other than mana payment.
+function refuel(combat, amount) {
+  combat.heat = amount;
+  combat.mana = { wild: amount };
+}
+
 // Finish the fight in progress with a spell.
 function finish(run) {
   run.combat.bossHp = 2;
-  run.combat.heat = 5;
+  refuel(run.combat, 5);
   const spell = E.instantiateCard('blaze_spell');
   run.combat.hand = [spell];
   assert.equal(E.playCard(run, spell.uid, { kind: 'boss' }).ok, true);
@@ -171,7 +177,7 @@ test('Rivals change their rules once at half health', () => {
   E.startCombat(run, E.ACTS[0].boss, 'boss', seeded(9));
   const c = run.combat;
   c.bossBoard = [];
-  c.heat = 9;
+  refuel(c, 9);
   c.bossHp = Math.floor(c.bossMaxHp / 2) + 2;
   const before = c.bossPassive;
   const spells = [E.instantiateCard('blaze_spell'), E.instantiateCard('blaze_spell')];
@@ -189,7 +195,7 @@ test('Rivals change their rules once at half health', () => {
 
   E.startCombat(run, E.ACTS[4].boss, 'boss', seeded(10));
   const nonna = run.combat;
-  nonna.heat = 9;
+  refuel(nonna, 9);
   nonna.bossHp = Math.floor(nonna.bossMaxHp / 2) + 1;
   const half = nonna.bossHp;
   const spell = E.instantiateCard('blaze_spell');
@@ -217,7 +223,7 @@ test('Curses clog the hand, bite at the end of a turn, and can be put out or lif
   const c = run.combat;
   const [crust, mold, fire, bill] = ['burnt_crust', 'moldy_dough', 'grease_fire', 'unpaid_invoice'].map(id => E.instantiateCard(id));
   c.hand = [crust, fire];
-  c.heat = 2;
+  refuel(c, 2);
   assert.equal(E.playCard(run, crust.uid).ok, false);
   assert.equal(E.playCard(run, fire.uid).ok, true);
   assert.equal(c.heat, 1);
@@ -398,7 +404,7 @@ test('Chef Relics: Double-Baked Skillet casts first spell twice, Burnt-Edge Cata
   const run = fightRun('woodfired');
   run.relics.push('double_skillet', 'burnt_catalyst');
   const c = run.combat;
-  c.heat = 5;
+  refuel(c, 5);
   const spell = E.instantiateCard('blaze_spell', ['holo']);
   c.hand = [spell];
   c.bossHp = 30;
@@ -488,7 +494,7 @@ test('HD-2D paints every pixel texture its stylesheet asks for', async () => {
 test('MTG Reaction Step: opponent chooses blockers, player casts combat trick or removes blocker, then resolves damage', () => {
   const run = fightRun('woodfired');
   const c = run.combat;
-  c.heat = 5;
+  refuel(c, 5);
   c.bossHp = 20;
   c.bossMaxHp = 20;
 
@@ -530,7 +536,7 @@ test('MTG Reaction Step: opponent chooses blockers, player casts combat trick or
 test('Reaction Step: bouncing/removing opponent blocker clears the lane so attacker strikes Boss', () => {
   const run = fightRun('truffle');
   const c = run.combat;
-  c.heat = 5;
+  refuel(c, 5);
   c.bossHp = 20;
   c.bossMaxHp = 20;
 
@@ -683,7 +689,7 @@ function seat(run, cardId, over = {}) {
   const inst = E.instantiateCard(cardId);
   c.hand = c.hand.concat(inst);
   const saved = c.heat;
-  c.heat = 10;
+  refuel(c, 10);
   const played = E.playCard(run, inst.uid); assert.equal(played.ok, true, `${cardId} can be played: ${played.reason}`);
   c.heat = saved;
   const unit = played.walker ? c.walkers[c.walkers.length - 1] : c.playerBoard[c.playerBoard.length - 1];
@@ -737,7 +743,8 @@ test('Costed accelerants spend the same once-a-turn Heat boost as a Pantry card'
   const run = fightRun('woodfired');
   const c = run.combat;
   c.bossBoard = [];
-  c.maxHeat = c.heat = 3;
+  c.maxHeat = 3;
+  refuel(c, 3);
   const [preheat, oven, pantry] = ['preheat', 'second_oven', 'pantry_red'].map(id => E.instantiateCard(id));
   c.hand = [preheat, oven, pantry];
   assert.equal(E.playCard(run, preheat.uid).ok, true);
@@ -760,7 +767,8 @@ test('A Pantry card first shuts out the costed accelerants: Preheat, the Basil D
   const run = fightRun('house');
   const c = run.combat;
   c.bossBoard = [];
-  c.maxHeat = c.heat = 6;
+  c.maxHeat = 6;
+  refuel(c, 6);
   const rosa = seat(run, 'cat_rosa');
   rosa.loyalty = 5;
   const [pantry, preheat, druid] = ['pantry_red', 'preheat', 'herb_gardener'].map(id => E.instantiateCard(id));
@@ -782,7 +790,8 @@ test('A Pantry card first shuts out the costed accelerants: Preheat, the Basil D
   const run2 = fightRun('fortress');
   const c2 = run2.combat;
   c2.bossBoard = [];
-  c2.maxHeat = c2.heat = 4;
+  c2.maxHeat = 4;
+  refuel(c2, 4);
   const druid2 = E.instantiateCard('herb_gardener');
   const pantry2 = E.instantiateCard('pantry_white');
   c2.hand = [druid2, pantry2];
@@ -837,7 +846,8 @@ test('The house cats are Walkers: legendary non-creature permanents, one loyalty
   const run = fightRun('house');
   const c = run.combat;
   c.bossBoard = [cat('foe', 2, 6), cat('foe2', 2, 6)];
-  c.maxHeat = c.heat = 9;
+  c.maxHeat = 9;
+  refuel(c, 9);
 
   for (const id of ['cat_raven', 'cat_boomer', 'cat_arya', 'cat_sansa', 'cat_eevee', 'cat_scar', 'cat_slinky', 'cat_rosa', 'cat_chichi']) {
     const def = E.CARDS[id];
@@ -854,7 +864,7 @@ test('The house cats are Walkers: legendary non-creature permanents, one loyalty
   c.hand = [twin];
   assert.match(E.playCard(run, twin.uid).reason, /already in play/);
   assert.equal(rosa.loyalty, 3, 'she comes down with her starting Loyalty');
-  c.heat = 2;
+  refuel(c, 2);
   assert.equal(E.activateLoyalty(run, rosa.uid, 0).ok, true, 'Rosa forages');
   assert.equal(c.heat, 3, 'for one Heat, not two');
   assert.equal(rosa.loyalty, 4);
@@ -895,7 +905,8 @@ test('The house cats are Walkers: legendary non-creature permanents, one loyalty
   // Three Walkers is the most that fit.
   const run3 = fightRun('house');
   run3.combat.bossBoard = [];
-  run3.combat.maxHeat = run3.combat.heat = 10;
+  run3.combat.maxHeat = 10;
+  refuel(run3.combat, 10);
   for (const id of ['cat_rosa', 'cat_slinky', 'cat_arya']) seat(run3, id);
   const fourth = E.instantiateCard('cat_raven');
   run3.combat.hand = [fourth];
@@ -910,7 +921,8 @@ test('Walker abilities: Boomer wakes for a turn, Eevee wakes for good, Scar make
   const run = fightRun('house');
   const c = run.combat;
   c.bossBoard = [cat('foe', 1, 3)];
-  c.maxHeat = c.heat = 9;
+  c.maxHeat = 9;
+  refuel(c, 9);
   const boomer = seat(run, 'cat_boomer');
   assert.equal(E.activateLoyalty(run, boomer.uid, 1).ok, true, 'Footstool Sprawl');
   const form = c.playerBoard.find(u => u.walkerUid === boomer.uid);
@@ -931,7 +943,8 @@ test('Walker abilities: Boomer wakes for a turn, Eevee wakes for good, Scar make
   assert.equal(kitten.atk, katk + 2);
 
   // Eevee's ultimate turns her into a cat for good (and spends the Walker).
-  c.heat = c.maxHeat = 9;
+  c.maxHeat = 9;
+  refuel(c, 9);
   const eevee = seat(run, 'cat_eevee');
   eevee.loyalty = 6;
   assert.equal(E.activateLoyalty(run, eevee.uid, 2).ok, true);
@@ -947,7 +960,8 @@ test('Walker abilities: Boomer wakes for a turn, Eevee wakes for good, Scar make
   const run2 = fightRun('house');
   const c2 = run2.combat;
   c2.bossBoard = [];
-  c2.maxHeat = c2.heat = 9;
+  c2.maxHeat = 9;
+  refuel(c2, 9);
   const scar = seat(run2, 'cat_scar');
   scar.loyalty = 4;
   assert.equal(E.activateLoyalty(run2, scar.uid, 1).ok, true, 'Prowl');
@@ -962,7 +976,8 @@ test('Walker abilities: Boomer wakes for a turn, Eevee wakes for good, Scar make
   const run3 = fightRun('house');
   const c3 = run3.combat;
   c3.bossBoard = [];
-  c3.maxHeat = c3.heat = 9;
+  c3.maxHeat = 9;
+  refuel(c3, 9);
   const scar3 = seat(run3, 'cat_scar');
   const before = c3.playerBoard.length;
   assert.equal(E.activateLoyalty(run3, scar3.uid, 0).ok, true);
@@ -990,7 +1005,8 @@ test('Walker abilities: Boomer wakes for a turn, Eevee wakes for good, Scar make
 test('The Boss\'s minions attack Walkers: block to protect them, or they lose Loyalty', () => {
   const run = fightRun('house');
   const c = run.combat;
-  c.maxHeat = c.heat = 9;
+  c.maxHeat = 9;
+  refuel(c, 9);
   c.playerBoard = [];
   const rosa = seat(run, 'cat_rosa');
   c.bossBoard = [cat('biter', 2, 2)];
@@ -1011,7 +1027,8 @@ test('The Boss\'s minions attack Walkers: block to protect them, or they lose Lo
   // With a cat to block, the attack on a Walker can be stopped.
   const run2 = fightRun('house');
   const c2 = run2.combat;
-  c2.maxHeat = c2.heat = 9;
+  c2.maxHeat = 9;
+  refuel(c2, 9);
   c2.playerBoard = [];
   const rosa2 = seat(run2, 'cat_rosa');
   const guard = seat(run2, 'crust_sentinel');
@@ -1113,7 +1130,7 @@ function enchant(run, cardId) {
   const inst = E.instantiateCard(cardId);
   c.hand = c.hand.concat(inst);
   const saved = c.heat;
-  c.heat = 10;
+  refuel(c, 10);
   const played = E.playCard(run, inst.uid);
   assert.equal(played.ok, true, `${cardId} can be cast: ${played.reason}`);
   c.heat = saved;
@@ -1124,7 +1141,8 @@ test('Enchantments stay on the table for the fight, up to four of them', () => {
   const run = fightRun('house');
   const c = run.combat;
   c.bossBoard = [];
-  c.maxHeat = c.heat = 9;
+  c.maxHeat = 9;
+  refuel(c, 9);
   const stone = E.instantiateCard('pizza_stone');
   c.hand = [stone];
   const res = E.playCard(run, stone.uid);
@@ -1151,7 +1169,8 @@ test('Static Enchantments change the rules: Pizza Stone, Cat Tree, Lucky Collar 
   const run = fightRun('house');
   const c = run.combat;
   c.bossBoard = [];
-  c.maxHeat = c.heat = 9;
+  c.maxHeat = 9;
+  refuel(c, 9);
   const spell = E.instantiateCard('blaze_spell');
   const base = E.cardStats(spell, run);
   enchant(run, 'pizza_stone');
@@ -1185,7 +1204,8 @@ test('Triggered Enchantments answer spells, instants, attacks, arrivals, deaths 
   const run = fightRun('house');
   const c = run.combat;
   c.bossBoard = [];
-  c.maxHeat = c.heat = 10;
+  c.maxHeat = 10;
+  refuel(c, 10);
   c.drawPile = Array.from({ length: 12 }, () => E.instantiateCard('pantry_red'));
   c.hand = [];
 
@@ -1243,7 +1263,8 @@ test('Attacking cats set off a Sizzling Griddle', () => {
   const run = fightRun('house');
   const c = run.combat;
   c.bossBoard = [];
-  c.maxHeat = c.heat = 10;
+  c.maxHeat = 10;
+  refuel(c, 10);
   enchant(run, 'sizzling_griddle');
   const kitten = seat(run, 'delivery_kitten');
   c.bossBoard = [];
@@ -1256,7 +1277,8 @@ test('Enchantment abilities: counters, sacrifice, once a turn, and cats with abi
   const run = fightRun('house');
   const c = run.combat;
   c.bossBoard = [];
-  c.maxHeat = c.heat = 10;
+  c.maxHeat = 10;
+  refuel(c, 10);
   c.drawPile = Array.from({ length: 12 }, () => E.instantiateCard('pantry_red'));
   c.hand = [];
 
@@ -1266,7 +1288,7 @@ test('Enchantment abilities: counters, sacrifice, once a turn, and cats with abi
   for (let i = 0; i < 4; i += 1) {
     const s = E.instantiateCard('blaze_spell');
     c.hand = c.hand.concat(s);
-    c.heat = 10;
+    refuel(c, 10);
     assert.equal(E.playCard(run, s.uid, { kind: 'boss' }).ok, true);
   }
   assert.equal(box.counters, 4);
@@ -1279,7 +1301,7 @@ test('Enchantment abilities: counters, sacrifice, once a turn, and cats with abi
   const altar = enchant(run, 'dough_altar');
   const victim = seat(run, 'delivery_kitten');
   assert.match(E.activateAbility(run, altar.uid).reason, /Tap one of your cats/);
-  c.heat = 3;
+  refuel(c, 3);
   const cards = c.hand.length;
   assert.equal(E.activateAbility(run, altar.uid, { kind: 'friendly_creature', uid: victim.uid }).ok, true);
   assert.equal(c.playerBoard.includes(victim), false);
@@ -1290,9 +1312,9 @@ test('Enchantment abilities: counters, sacrifice, once a turn, and cats with abi
   const jar = enchant(run, 'treat_jar');
   assert.match(E.activateAbility(run, jar.uid).reason, /no Walker/);
   const rosa = seat(run, 'cat_rosa');
-  c.heat = 1;
+  refuel(c, 1);
   assert.match(E.activateAbility(run, jar.uid).reason, /Heat/);
-  c.heat = 5;
+  refuel(c, 5);
   assert.equal(E.activateAbility(run, jar.uid).ok, true);
   assert.equal(rosa.loyalty, 4);
   assert.match(E.activateAbility(run, jar.uid).reason, /Once a turn/);
@@ -1308,7 +1330,7 @@ test('Enchantment abilities: counters, sacrifice, once a turn, and cats with abi
   c.playerBoard = [];
   // Ledger Cat cashes itself out; Sous Chef taps; Grill Cat sears; the Foam Cat lifts.
   const ledger = seat(run, 'ledger_cat');
-  c.heat = 0;
+  refuel(c, 0);
   const hand2 = c.hand.length;
   assert.equal(E.activateAbility(run, ledger.uid).ok, true);
   assert.equal(c.playerBoard.includes(ledger), false);
@@ -1316,7 +1338,7 @@ test('Enchantment abilities: counters, sacrifice, once a turn, and cats with abi
   assert.equal(c.hand.length, hand2 + 2);
 
   const sous = seat(run, 'sous_chef', { sick: true });
-  c.heat = 3;
+  refuel(c, 3);
   assert.match(E.activateAbility(run, sous.uid).reason, /only just arrived/);
   sous.sick = false;
   assert.equal(E.activateAbility(run, sous.uid).ok, true);
@@ -1324,18 +1346,18 @@ test('Enchantment abilities: counters, sacrifice, once a turn, and cats with abi
 
   c.bossBoard = [cat('imp', 1, 2)];
   const grill = seat(run, 'grill_cat');
-  c.heat = 5;
+  refuel(c, 5);
   assert.equal(E.activateAbility(run, grill.uid, { kind: 'enemy_creature', uid: 'imp' }).ok, true);
   assert.equal(c.bossBoard.length, 0, 'seared');
 
   const foam = seat(run, 'foam_cat');
   const tabby = seat(run, 'nap_tabby');
-  c.heat = 3;
+  refuel(c, 3);
   assert.equal(E.activateAbility(run, foam.uid, { kind: 'friendly_creature', uid: tabby.uid }).ok, true);
   assert.ok(tabby.kw.includes('flying'));
   const herb = seat(run, 'herb_witch');
   const [a0, h0] = [tabby.atk, tabby.hp];
-  c.heat = 3;
+  refuel(c, 3);
   assert.equal(E.activateAbility(run, herb.uid, { kind: 'friendly_creature', uid: tabby.uid }).ok, true);
   assert.deepEqual([tabby.atk, tabby.hp], [a0 + 1, h0 + 1]);
 });
@@ -1359,7 +1381,8 @@ test('Act 5 rivals: Loyalty wears down, an Enchantment burns every third turn, m
   run.actIndex = 4;
   E.startCombat(run, E.findFoeDef('scoville_cult'), 'fight', () => 0.9);
   const c = run.combat;
-  c.maxHeat = c.heat = 10;
+  c.maxHeat = 10;
+  refuel(c, 10);
   const rosa = seat(run, 'cat_rosa');
   c.bossBoard = [cat('imp', 2, 3)];
   c.turn = 1;
@@ -1399,7 +1422,8 @@ test('The game stops on the Boss\'s turn for an Instant you can pay for, and onl
   const burn = E.instantiateCard('blaze_spell');
   c.hand = [burn];
   c.bossBoard = [];
-  c.maxHeat = c.heat = 2;
+  c.maxHeat = 2;
+  refuel(c, 2);
   E.endPlayerTurn(run, () => 0.9);
   assert.equal(c.subPhase, 'boss');
   assert.equal(c.stop, 'combat');
@@ -1418,7 +1442,8 @@ test('The game stops on the Boss\'s turn for an Instant you can pay for, and onl
   // The Stops button: off means no pauses at all.
   const quiet = fightRun('woodfired');
   quiet.combat.hand = [E.instantiateCard('blaze_spell')];
-  quiet.combat.maxHeat = quiet.combat.heat = 2;
+  quiet.combat.maxHeat = 2;
+  refuel(quiet.combat, 2);
   quiet.combat.playerBoard = [];
   try {
     E.setStopMode('off');
@@ -1432,7 +1457,7 @@ test('The game stops on the Boss\'s turn for an Instant you can pay for, and onl
   // Nothing to answer with, nothing to stop for.
   const empty = fightRun('woodfired');
   empty.combat.hand = [E.instantiateCard('blaze_spell')];
-  empty.combat.heat = 1;
+  refuel(empty.combat, 1);
   empty.combat.playerBoard = [];
   E.endPlayerTurn(empty, () => 0.9);
   assert.equal(empty.combat.subPhase, 'player');
@@ -1447,7 +1472,8 @@ test('A Boss spell waits on the stack, and Curdle can counter it', () => {
     c.bossBoard = [];
     c.playerBoard = [];
     c.hand = [E.instantiateCard('curdle')];
-    c.maxHeat = c.heat = 2;
+    c.maxHeat = 2;
+    refuel(c, 2);
     E.endPlayerTurn(run, () => 0.9);
     return run;
   };
@@ -1473,7 +1499,8 @@ test('A Boss spell waits on the stack, and Curdle can counter it', () => {
   const blank = fightRun('truffle');
   const curdle = E.instantiateCard('curdle');
   blank.combat.hand = [curdle];
-  blank.combat.maxHeat = blank.combat.heat = 2;
+  blank.combat.maxHeat = 2;
+  refuel(blank.combat, 2);
   assert.match(E.playCard(blank, curdle.uid).reason, /Nothing to counter/);
 });
 
@@ -1485,7 +1512,8 @@ test('Flash springs a cat in on the Boss\'s turn, in time to block', () => {
   E.CARDS.test_flash_cat = { id: 'test_flash_cat', name: 'Flash Cat', icon: '🐱', color: 'mozzarella', kind: 'creature', cost: 4, atk: 3, hp: 2, kw: ['flash', 'first_strike'], rarity: 'rare', rule: 'Flash', text: 'Flash' };
   const arya = E.instantiateCard('test_flash_cat');
   c.hand = [arya];
-  c.maxHeat = c.heat = 4;
+  c.maxHeat = 4;
+  refuel(c, 4);
   E.endPlayerTurn(run, fixedRng());
   assert.equal(c.subPhase, 'boss');
   assert.equal(c.stop, 'combat');
@@ -1511,7 +1539,8 @@ test('Blocks are locked in before damage, and an Instant can still change the ou
   const rng = () => 0.9;
   const honey = E.instantiateCard('hot_honey_spell');
   c.hand = [honey];
-  c.maxHeat = c.heat = 1;
+  c.maxHeat = 1;
+  refuel(c, 1);
   E.setStopMode('key');
   try {
     c.bossBoard.push(cat('keep', 0, 9, ['defender'])); // a bystander, so a minion called in is not alone
@@ -1565,7 +1594,7 @@ test('A run saved while Heat grew by itself keeps its road and gets a Pantry', (
     old.version = version;
     old.deck = old.deck.filter(card => !E.isPantry(card));
     const upgraded = E.upgradeRun(JSON.parse(JSON.stringify(old)), seeded(25));
-    assert.equal(upgraded.version, 5);
+    assert.equal(upgraded.version, 6);
     assert.equal(upgraded.phase, 'map', 'a fight in progress goes back onto the road');
     assert.equal(upgraded.combat, null);
     assert.equal(upgraded.nodeId, null);
@@ -1585,7 +1614,8 @@ test('HD-2D shows the stack, the priority button, abilities and the Pantry', asy
   c.turn = 2;
   c.bossBoard = [];
   c.hand = [E.instantiateCard('curdle')];
-  c.maxHeat = c.heat = 3;
+  c.maxHeat = 3;
+  refuel(c, 3);
   E.endPlayerTurn(run, () => 0.9);
   const model = {
     run, c, handHtml: '', statusText: 'x', declared: [], handCard: null, selectedHandUid: null, selectedBlockerUid: null, selectedIncomingUid: null,

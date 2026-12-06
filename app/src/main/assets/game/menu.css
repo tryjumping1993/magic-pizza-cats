@@ -1,0 +1,165 @@
+/* Menu and collection screens share the Adventure table's palette and pixel fonts. */
+.mpc-screen { height: 100%; display: flex; flex-direction: column; overflow: auto; }
+.mpc-nav {
+  position: sticky; top: 0; z-index: 5;
+  flex: none; display: flex; gap: 8px; padding: 5px 10px;
+  background: #2f1a10; border-bottom: 2px solid #6d492e;
+}
+.mpc-nav > :last-child { margin-left: auto; }
+.mpc-content { margin: 0 auto; padding: 16px clamp(10px, 2.6vw, 30px) 24px; width: min(100%, 1100px); box-sizing: border-box; }
+.mpc-content h1 {
+  font: 400 clamp(22px, 4vw, 36px)/1.5 'Press Start 2P', monospace;
+  color: #ffd97a; margin: 0 0 14px; text-shadow: 3px 3px #3b170c;
+}
+.mpc-button, .mpc-content :is(input, select) {
+  min-height: 40px; padding: 6px 12px; border: 2px solid #a76f39; border-radius: 4px;
+  font: 400 19px/1.1 'Jersey 15', monospace; box-sizing: border-box;
+}
+.mpc-button {
+  background: linear-gradient(#fad36e, #d89539);
+  color: #25160f; cursor: pointer; box-shadow: 0 3px #683a21;
+}
+.mpc-button:disabled { opacity: .45; cursor: default; }
+.mpc-button.mpc-secondary { color: #ffe7b4; background: #402619; border-color: #815536; }
+.mpc-button[aria-pressed=true] { color: #2a160d; background: #f5b855; border-color: #f4cd76; }
+.mpc-content :is(input, select) {
+  color: #fff2d1; background: #23150f; min-width: 0; max-width: 100%;
+}
+.mpc-home { display: grid; min-height: min(500px, 76dvh); align-content: center; justify-items: center; gap: 20px; }
+.mpc-home h1 { max-width: 700px; text-align: center; line-height: 1.6; }
+.mpc-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; width: min(100%, 540px); }
+.mpc-modes .mpc-button {
+  min-height: clamp(72px, 16dvh, 132px); font-size: clamp(24px, 6vw, 40px);
+  color: #fff1bd; border: 3px solid #c18b4c;
+  background: repeating-linear-gradient(90deg, #0000 0 23px, #1d100b66 24px 26px),
+    linear-gradient(var(--tile), color-mix(in srgb, var(--tile) 44%, #25130d));
+  text-shadow: 2px 2px #24130c;
+}
+.mpc-tools, .mpc-counts, .mpc-tools form, .mpc-editor-title {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-block: 8px;
+}
+.mpc-editor-title h1 { margin: 0; }
+.mpc-editor-title .mpc-button { margin-left: auto; }
+.mpc-tools input { flex: 1; }
+.mpc-counts { font: 400 19px 'Jersey 15', monospace; color: #f7d792; }
+.mpc-deck-list { list-style: none; padding: 0; display: grid; gap: 9px; max-width: 680px; }
+.mpc-deck-list li { display: flex; gap: 9px; }
+.mpc-deck-line { flex: 1; text-align: left; }
+.mpc-catalog {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); align-content: start;
+  gap: 10px; max-height: 64dvh; overflow: auto; padding: 3px 3px 10px;
+}
+.mpc-catalog-card {
+  border: 2px solid color-mix(in srgb, var(--mana-color) 46%, #744722); border-radius: 5px; background: #352015;
+  box-shadow: inset 0 0 0 1px #20100a;
+}
+.mpc-card-face { display: grid; position: relative; width: 100%; padding: 0; border: 0; background: #281911; color: #fff0ca; cursor: pointer; }
+.mpc-card-face canvas {
+  width: 100%; height: clamp(54px, 13vw, 102px); object-fit: cover; image-rendering: pixelated;
+  background: color-mix(in srgb, var(--mana-color) 32%, #2b1811);
+}
+.mpc-card-face > b { min-height: 2.1em; display: grid; align-items: center; padding: 4px 2px; font: 400 18px/1.05 'Jersey 15', monospace; }
+.mpc-cost, .mpc-pip {
+  display: inline-block; padding: 2px 6px; border: 1px solid var(--mana-color, #dab86a); border-radius: 4px;
+  color: #fff7de; background: color-mix(in srgb, var(--mana-color, #a18d6f) 24%, #1a0f09);
+  font: 400 17px/1.1 'Jersey 15', monospace; white-space: nowrap;
+}
+.mpc-card-face .mpc-cost, .mpc-hand-card .mpc-cost { position: absolute; top: 3px; right: 3px; }
+.mpc-qty { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 4px; }
+.mpc-qty .mpc-button { min-width: 36px; min-height: 36px; padding: 3px 6px; }
+.mpc-empty, .mpc-wait { color: #dcb88d; }
+.mpc-error { color: #ffbeba; margin: 4px 0; }
+.mpc-lobby { display: grid; gap: 12px; width: min(100%, 400px); }
+.mpc-lobby form { display: grid; gap: 8px; padding-top: 9px; }
+.mpc-room { display: flex; gap: 8px; }
+.mpc-room input { flex: 1; font: 400 16px 'Silkscreen', monospace; text-transform: uppercase; }
+.mpc-wait { margin: 0; }
+.mpc-duel-board { display: flex; flex-direction: column; gap: 8px; }
+.mpc-lane { padding: 5px 8px 8px; border: 2px solid #815536; background: repeating-linear-gradient(90deg, #0000 0 36px, #130d0955 37px 39px), linear-gradient(#3b271a, #261a13); border-radius: 4px; }
+.mpc-rival { background: repeating-linear-gradient(90deg, #0000 0 36px, #130d0955 37px 39px), linear-gradient(#402724, #241715); border-color: #84544c; }
+.mpc-lane-head, .mpc-duel-center, .mpc-duel-tools {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; font: 400 18px 'Jersey 15', monospace;
+}
+.mpc-lane-head .mpc-button { padding: 3px 7px; min-height: 32px; }
+.mpc-cats, .mpc-permanents, .mpc-hand {
+  display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin;
+}
+.mpc-cats { min-height: 67px; padding: 3px 2px 2px; align-items: start; }
+.mpc-permanents { margin-top: 4px; }
+.mpc-unit {
+  position: relative; flex: 0 0 88px; min-width: 0;
+  display: grid; place-items: center; padding: 0 2px 3px;
+  border: 2px solid color-mix(in srgb, var(--mana-color) 55%, #4e2e17); border-radius: 4px;
+  background: #312018; color: #fff4d8; font: 400 16px/1 'Jersey 15', monospace; cursor: pointer;
+}
+.mpc-unit canvas { width: 100%; height: 38px; object-fit: cover; image-rendering: pixelated; }
+.mpc-unit b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; width: 100%; padding-top: 2px; font-weight: 400; }
+.mpc-unit small { color: #f5ce86; font-size: 12px; }
+.mpc-unit-icon { min-height: 34px; display: grid; place-items: center; font-size: 22px; }
+.mpc-unit.mpc-selected, .mpc-aim { outline: 2px solid #ffe47a; outline-offset: -3px; }
+.mpc-permanents .mpc-unit { flex-basis: 78px; background: #3c2c43; }
+.mpc-permanents canvas { height: 22px; }
+.mpc-duel-center { background: #322016; padding: 4px 6px; border-radius: 3px; }
+.mpc-priority { color: #ffd97a; }
+.mpc-stack { color: #eddabc; flex: auto; }
+.mpc-duel-center .mpc-button { margin-left: auto; }
+.mpc-duel-tray { display: grid; gap: 5px; }
+.mpc-hand-slot { position: relative; flex: 0 0 clamp(84px, 15vw, 116px); }
+.mpc-hand-card { width: 100%; min-height: 66px; }
+.mpc-card-info {
+  position: absolute; top: 4px; left: 4px; min-width: 23px; min-height: 23px;
+  border: 1px solid #b48653; border-radius: 50%; color: #ffe9b6; background: #26170ded;
+  font: 400 16px 'Jersey 15', monospace; cursor: pointer;
+}
+.mpc-hand-card canvas { height: 48px; }
+.mpc-hand-card.mpc-unready { opacity: .58; }
+.mpc-abilities { display: flex; flex-wrap: wrap; gap: 5px; }
+.mpc-result { display: grid; min-height: 60dvh; align-content: center; justify-items: center; }
+.mpc-help { max-width: 720px; margin-inline: auto; }
+.mpc-help details { border-bottom: 1px solid #815536; padding: 11px 0; }
+.mpc-help summary { color: #ffd97a; font: 400 25px 'Jersey 15', monospace; cursor: pointer; }
+.mpc-help p, .mpc-help dd { line-height: 1.45; }
+.mpc-help dt { color: #ffe0a0; font-weight: 700; }
+.mpc-help dd { margin: 0 0 7px; }
+.mpc-color-list { display: flex; flex-wrap: wrap; gap: 10px 16px; padding: 0; list-style: none; }
+#card-inspect {
+  width: min(410px, 86vw); max-height: 82dvh; padding: 14px; border: 2px solid #b57f49; border-radius: 4px;
+  color: #fff1d2; background: #301d12; box-sizing: border-box;
+}
+#card-inspect::backdrop { background: #170a04c0; }
+#card-inspect figure { margin: 0; height: 130px; border: 2px solid var(--mana-color); }
+#card-inspect canvas { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+#card-inspect h2 { margin: 8px 0 0; font: 400 31px 'Jersey 15', monospace; color: #ffd97a; }
+#card-inspect p { margin-block: 6px; }
+#card-inspect dt { color: #ffd97a; }
+#card-inspect dd { margin: 0 0 8px; }
+#card-inspect form { display: flex; justify-content: end; }
+.hs-crystal.hs-mana-colored {
+  background: var(--mana-color); clip-path: polygon(50% 2%, 93% 31%, 93% 72%, 50% 98%, 7% 72%, 7% 31%);
+}
+.hs-crystal.hs-mana-wild { background: #ffdf91; }
+.hs-cost-pip { width: 28%; height: 28%; border: 1px solid #fff8; background: var(--c); border-radius: 50%; position: absolute; right: -2%; bottom: 5%; }
+
+@media (max-width: 480px) {
+  .mpc-content { padding-block: 10px 18px; }
+  .mpc-tools { gap: 7px; }
+  .mpc-catalog { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .mpc-content { padding-block: 6px; }
+  .mpc-duel-board { display: grid; grid-template-columns: 1fr 1fr; }
+  .mpc-rival { grid-area: 1 / 2; }
+  .mpc-friendly { grid-area: 1 / 1; }
+  .mpc-duel-center, .mpc-duel-tray { grid-column: 1 / -1; }
+  .mpc-nav .mpc-button { min-height: 32px; padding-block: 3px; }
+  .mpc-nav { padding-block: 2px; }
+}
+
+.mpc-in-match .mpc-content { flex: 1; display: flex; flex-direction: column; }
+.mpc-in-match .mpc-duel-board { flex: 1; }
+@media (orientation: portrait) {
+  .mpc-in-match .mpc-duel-board { display: grid; grid-template-rows: minmax(104px, 1fr) auto minmax(104px, 1fr) auto; }
+  .mpc-lane { display: flex; flex-direction: column; }
+  .mpc-cats { flex: 1; align-items: center; }
+  .mpc-hand-card canvas { height: 64px; }
+}

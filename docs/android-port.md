@@ -2,7 +2,7 @@
 
 The standalone Android app was started from web-game commit `ec85b091f788031367f6cb105cd08e2f0c5ad1bf`. It includes the later turn, Walker, and phone-layout changes after the game was renamed in `65c760f5`.
 
-The Android activity bundles the same card rules, act data, artwork, and renderer. Kitchen-ticket rewards, server saves, and the shared Ganondough raid were removed. Ganondough characters present in the five-act campaign remain part of the game. The local save key and version 5 migration are preserved.
+The Android activity bundles the same card rules, act data, artwork, and renderer. Kitchen-ticket rewards, server saves, and the shared Ganondough raid were removed. Ganondough characters present in the five-act campaign remain part of the game. The same local save key is used. Version 5 Adventure saves migrate to colored mana without restarting the current fight.
 
 Back closes settings, Walker details, or the deck drawer first. On the road map it opens a pause screen with **Resume Run**. Back from the pause screen or from a battle with no active selection opens Android's exit confirmation. The viewport adjusts with orientation, and the screen stays awake while the game is open.
 

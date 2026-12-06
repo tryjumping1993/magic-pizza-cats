@@ -5,7 +5,7 @@
   const Road = window.KdsCardsActs;
   const { ACTS, EVENTS, STOPS, STRIKES, FLOORS } = Road;
 
-  const RUN_VERSION = 5; // 1 was the five-bout gauntlet, 2 grew Heat every turn, 4 had Walkers as creatures; upgradeRun() carries those over
+  const RUN_VERSION = 6; // 1 was the five-bout gauntlet, 2 grew Heat every turn, 4 had Walkers as creatures; upgradeRun() carries those over
   const STORAGE_KEY = 'kds_pizza_cards_run_v1';
   const MAX_RELICS = 10;
   const MAX_BOARD = 5;
@@ -719,7 +719,7 @@
   // A run walks the acts one stop at a time. run.phase is the screen it is on:
   // map, combat, reward, shop, rest, event, treasure, victory or defeat.
   function createRun(starterId = 'woodfired', rng = Math.random) {
-    const starter = STARTER_DECKS.find(d => d.id === starterId) || STARTER_DECKS[0];
+    const starter = typeof starterId === 'object' ? starterId : STARTER_DECKS.find(d => d.id === starterId) || STARTER_DECKS[0];
     const run = {
       version: RUN_VERSION,
       runId: makeUid('run'),
@@ -778,7 +778,12 @@
   // Carry a saved run into the present. Returns null for one not worth keeping.
   function upgradeRun(saved, rng = Math.random) {
     if (!saved || !saved.runId || !Array.isArray(saved.deck)) return null;
-    if (saved.version === RUN_VERSION) return saved.map && Array.isArray(saved.map.nodes) ? saved : null;
+    if (saved.version === RUN_VERSION || saved.version === 5) {
+      if (!Array.isArray(saved.map?.nodes)) return null;
+      saved.version = RUN_VERSION;
+      if (saved.combat && !saved.combat.mana) refillMana(saved.combat);
+      return saved;
+    }
     if (saved.version === 2 || saved.version === 3 || saved.version === 4) {
       // Heat used to grow by itself. Keep the road, deck, Jokers and coins; add the
       // Pantry cards the new rules need; and put a fight in progress back on the road.
@@ -820,7 +825,10 @@
   const findFoeDef = id => FOES.get(id) || BOSS_TIERS[0][0];
 
   // A rival past half health fights by different rules.
+  const DUEL_FOE = { id: 'duel', name: 'Rival Chef', hp: BASE_PLAYER_HP, sprite: 'ratking' };
+
   function currentFoe(combat) {
+    if (combat.kind === 'duel') return DUEL_FOE;
     const def = findFoeDef(combat.bossId);
     return combat.phase2 && def.phase2 ? { ...def, ...def.phase2.changes } : def;
   }
@@ -931,6 +939,7 @@
     for (let i = 0; i < count; i += 1) {
       if (combat.hand.length >= MAX_HAND) break;
       if (combat.drawPile.length === 0) {
+        if (combat.kind === 'duel') { combat.emptyDraw = true; break; }
         if (combat.discardPile.length === 0) break;
         combat.drawPile = shuffle(combat.discardPile, rng);
         combat.discardPile = [];
@@ -973,6 +982,8 @@
       turn: 1,
       subPhase: 'player',
       heat: startMaxHeat,
+      mana: { wild: 1 },
+      ...(kind === 'duel' ? { duelCards: {}, emptyDraw: false } : {}),
       maxHeat: startMaxHeat,
       drawPile: shuffle(run.deck.map(c => ({ ...c, enhancements: c.enhancements.slice() })), rng),
       hand: [],
@@ -987,7 +998,7 @@
       pantryCount: 0,         // how many were stocked this turn
       enchants: [],           // Enchantments on the table for this fight
       walkers: [],            // Walkers on the table (permanents with Loyalty, not creatures)
-      darkPlan: darkPlanFor(run, kind),
+      darkPlan: kind === 'duel' ? [] : darkPlanFor(run, kind),
       darkCasts: 0,
       eventDepth: 0,
       turnId: 1,              // counts turns of either side ("once a turn" abilities)
@@ -1029,7 +1040,7 @@
   // Elites are already built for their act, so only ordinary foes and rivals are
   // made any hardier by it (ACTS[].grit).
   const NO_GRIT = { hp: 1, boss: 1, atk: 0, health: 0, spell: 0, waiting: 0 };
-  const gritFor = (run, kind) => (kind === 'elite' ? NO_GRIT : ACTS[run.actIndex].grit);
+  const gritFor = (run, kind) => (kind === 'elite' || kind === 'duel' ? NO_GRIT : ACTS[run.actIndex].grit);
 
   // A minion the other side calls in, with whatever its master does to recruits.
   function spawnBossMinion(run, foe, spec, kind) {
@@ -1132,6 +1143,11 @@
     if (isAttack && bossDef.armor && dmg >= 3) {
       dmg = Math.max(1, dmg - bossDef.armor);
     }
+    if (c.kind === 'duel') {
+      const prevented = Math.min(dmg, c.bossShield || 0);
+      c.bossShield = (c.bossShield || 0) - prevented;
+      dmg -= prevented;
+    }
     c.bossHp = Math.max(0, c.bossHp - dmg);
     if (dmg > run.maxHit) run.maxHit = dmg;
     if (sourceLabel) pushLog(c, `${sourceLabel} → ${c.bossName} −${dmg} HP`);
@@ -1214,9 +1230,14 @@
     c.playerBoard = keptP;
     c.bossBoard = keptB;
     for (const u of deadMine) {
+      if (c.kind === 'duel') moveDuelCard(c, u.uid);
       if (u.walkerUid && c.walkers) {
         const w = c.walkers.find(x => x.uid === u.walkerUid);
-        if (w) { pushLog(c, `${w.name} falls with the cat form`); c.walkers = c.walkers.filter(x => x !== w); }
+        if (w) {
+          if (c.kind === 'duel') moveDuelCard(c, w.uid);
+          pushLog(c, `${w.name} falls with the cat form`);
+          c.walkers = c.walkers.filter(x => x !== w);
+        }
       }
     }
 
@@ -1255,7 +1276,8 @@
   function checkCombatEnd(run) {
     const c = run.combat;
     if (!c || run.phase !== 'combat') return;
-    if (c.bossHp <= 0) winCombat(run);
+    if (c.bossHp <= 0 && c.kind === 'duel') run.phase = 'victory';
+    else if (c.bossHp <= 0) winCombat(run);
     else if (run.playerHp <= 0) {
       run.phase = 'defeat';
       pushLog(c, `Defeated by ${c.bossName}.`);
@@ -1483,9 +1505,58 @@
     }
   }
 
-  function gainHeat(c, max, now) {
+  const MANA_COLORS = Object.keys(PANTRY_FOR);
+  const manaPips = (def, cost = def.cost) => MANA_COLORS.includes(def.color) && cost > 0 ? 1 : 0;
+  const manaTotal = mana => Object.values(mana).reduce((sum, count) => sum + count, 0);
+
+  function refillMana(c) {
+    c.mana = { wild: 1 };
+    for (const id of c.pantryRow || []) {
+      const color = CARDS[id]?.color;
+      if (MANA_COLORS.includes(color)) c.mana[color] = (c.mana[color] || 0) + 1;
+    }
+    // A Heat tax or a migrated mid-turn save may have less than a full refill.
+    drainMana(c.mana, Math.max(0, manaTotal(c.mana) - c.heat));
+  }
+
+  function drainMana(mana, amount) {
+    const order = [...MANA_COLORS].sort((a, b) => (mana[b] || 0) - (mana[a] || 0));
+    for (const color of [...order, 'wild']) {
+      const spent = Math.min(amount, mana[color] || 0);
+      if (spent) mana[color] -= spent;
+      amount -= spent;
+      if (!amount) break;
+    }
+  }
+
+  function manaProblem(c, stats) {
+    if (stats.cost > c.heat) return 'Not enough Heat';
+    const color = stats.def.color;
+    if (c.mana && manaPips(stats.def, stats.cost) && !(c.mana[color] || c.mana.wild)) {
+      return 'Need ' + COLORS[color].name + ' mana';
+    }
+    return '';
+  }
+
+  function spendHeat(c, cost, def = {}) {
+    if (c.mana && cost > 0) {
+      let generic = cost;
+      if (manaPips(def, cost)) {
+        const source = c.mana[def.color] ? def.color : 'wild';
+        c.mana[source] -= 1;
+        generic -= 1;
+      }
+      const neutral = Math.max(0, c.heat - (cost - generic) - manaTotal(c.mana));
+      drainMana(c.mana, Math.max(0, generic - neutral));
+    }
+    c.heat -= cost;
+  }
+
+  function gainHeat(c, max, now, color = null) {
     c.maxHeat = Math.min(MAX_HEAT, c.maxHeat + max);
-    c.heat = Math.min(MAX_HEAT, c.heat + now);
+    const gained = Math.min(MAX_HEAT - c.heat, now);
+    c.heat += gained;
+    if (c.mana && color) c.mana[color] = (c.mana[color] || 0) + gained;
   }
 
   // Raising the maximum Heat is the turn's one "land drop": a free Pantry card or one of
@@ -1512,10 +1583,11 @@
     const st = cardStats(inst, run);
     const def = st.def;
     const main = c.subPhase === 'player';
+    const payment = manaProblem(c, st);
     if (def.kind === 'curse') {
       if (!main) return 'Only in your own turn';
       if (st.cost == null) return `${def.name} cannot be played`;
-      return st.cost > c.heat ? 'Need more Oven Heat 🔥' : '';
+      return payment;
     }
     if (def.kind === 'mana') {
       if (!main) return 'Pantry cards are stocked in your own turn';
@@ -1526,23 +1598,23 @@
     }
     if (def.kind === 'enchant') {
       if (!main) return 'Enchantments are cast in your own turn';
-      if (st.cost > c.heat) return 'Need more Oven Heat 🔥';
+      if (payment) return payment;
       if ((c.enchants || []).length >= MAX_ENCHANTS) return `Enchantment row full (max ${MAX_ENCHANTS})`;
       return '';
     }
     if (def.kind === 'walker') {
       if (!main) return 'Walkers are cast in your own turn';
-      if (st.cost > c.heat) return 'Need more Oven Heat 🔥';
+      if (payment) return payment;
       if (legendaryInPlay(c, def)) return `${def.name} is already in play`;
       if ((c.walkers || []).length >= MAX_WALKERS) return `Walker row full (max ${MAX_WALKERS})`;
       return '';
     }
     if (!main && !isInstantSpeed(st)) return 'Only Instants and Flash cards can be cast now';
-    if (st.cost > c.heat) return 'Need more Oven Heat 🔥';
     if (raisesMaxHeat(def)) {
       const boost = heatBoostProblem(run);
       if (boost) return boost;
     }
+    if (payment) return payment;
     if (def.kind === 'creature') {
       if (c.playerBoard.length >= MAX_BOARD) return 'Skillet full (max 5 cats)';
       if (legendaryInPlay(c, def)) return `${def.name} is already in play`;
@@ -1711,6 +1783,7 @@
       const idx = targetRef ? c.bossBoard.findIndex(x => x.uid === targetRef.uid) : -1;
       if (idx >= 0) {
         const [removed] = c.bossBoard.splice(idx, 1);
+        if (c.kind === 'duel') c.bouncedCards.push(removed.uid);
         if (c.attackPairings && c.attackPairings.length) {
           for (const p of c.attackPairings) {
             if (p.blockerUid === removed.uid) p.blockerUid = null;
@@ -1923,7 +1996,29 @@
     }
   }
 
-  function playCard(run, cardUid, targetRef = null, rng = Math.random) {
+  function resolveCardSpell(run, cardInst, stats, targetRef, rng = Math.random) {
+    const c = run.combat;
+    const target = { boss: 'boss', enemy_creature: 'enemy', friendly_creature: 'ally' }[targetRef?.kind] || 'player';
+    emitFx({ target, uid: targetRef?.uid, kind: 'cast', tint: COLORS[stats.def.color].glow });
+    let casts = stats.triggerCount;
+    if (stats.def.kind === 'spell' && c.kind !== 'duel') {
+      c.spellsCastThisTurn += 1;
+      if (c.spellsCastThisTurn === 1 && hasRelic(run, 'double_skillet')) {
+        casts += 1;
+        emitFx({ target: 'ally', text: '🔥 2× SPELL!', kind: 'coin' });
+      }
+    }
+    for (let t = 0; t < casts; t += 1) {
+      if (run.phase !== 'combat') break;
+      applyCardEffect(run, cardInst, stats, targetRef, rng);
+    }
+    if (stats.def.kind === 'spell' && c.kind !== 'duel') {
+      fireEvent(run, 'spell', { def: stats.def }, rng);
+      if (stats.def.instant) fireEvent(run, 'instant', { def: stats.def }, rng);
+    }
+  }
+
+  function playCard(run, cardUid, targetRef = null, rng = Math.random, deferSpell = null) {
     const c = run.combat;
     if (!c || run.phase !== 'combat' || !PRIORITY_PHASES.includes(c.subPhase)) {
       return { ok: false, reason: 'Not your turn' };
@@ -1937,7 +2032,7 @@
 
     if (stats.def.kind === 'curse') {
       // Most Curses cannot be played; one that can is simply put out for the fight.
-      c.heat -= stats.cost;
+      spendHeat(c, stats.cost, stats.def);
       c.hand.splice(idx, 1);
       c.cardsPlayedThisTurn += 1;
       emitFx({ kind: 'play', cardId: cardInst.id, enh: [] });
@@ -1949,7 +2044,7 @@
       c.hand.splice(idx, 1);
       c.pantryRow.push(cardInst.id);
       noteHeatBoost(c);
-      gainHeat(c, 1, 1);
+      gainHeat(c, 1, 1, stats.def.color);
       emitFx({ kind: 'play', cardId: cardInst.id, enh: [] });
       emitFx({ target: 'player', text: '+1 MAX 🔥', kind: 'buff' });
       pushLog(c, `Stocked ${stats.def.name}: ${c.heat}/${c.maxHeat} 🔥`);
@@ -1957,7 +2052,7 @@
     }
     if (stats.def.kind === 'enchant') {
       // It stays on the table for the rest of the fight.
-      c.heat -= stats.cost;
+      spendHeat(c, stats.cost, stats.def);
       c.hand.splice(idx, 1);
       c.cardsPlayedThisTurn += 1;
       c.enchants.push({ uid: makeUid('e'), cardUid: cardInst.uid, cardId: cardInst.id, name: stats.def.name, icon: stats.def.icon, color: stats.def.color, counters: 0, usedTurn: 0, isEnchant: true });
@@ -1967,11 +2062,12 @@
     }
     if (stats.def.kind === 'walker') {
       // A permanent, but not a creature: it stands behind the cats and the Boss's minions may attack it.
-      c.heat -= stats.cost;
+      spendHeat(c, stats.cost, stats.def);
       c.hand.splice(idx, 1);
       c.cardsPlayedThisTurn += 1;
       const w = { uid: makeUid('w'), cardUid: cardInst.uid, cardId: cardInst.id, name: stats.def.name, icon: stats.def.icon, color: stats.def.color, loyalty: stats.def.loyalty || 0, loyaltyUses: 0, loyaltyTurn: 0, holoMult: stats.holoMult, isWalker: true };
       c.walkers.push(w);
+      if (c.kind === 'duel') c.duelCards[w.uid] = cardInst;
       emitFx({ kind: 'play', cardId: cardInst.id, enh: (cardInst.enhancements || []).slice() });
       emitFx({ target: 'ally', uid: w.uid, kind: 'cast', tint: COLORS[stats.def.color].glow });
       pushLog(c, `${stats.def.name} arrives with ${w.loyalty} Loyalty`);
@@ -1992,9 +2088,9 @@
       targetRef = { kind: 'stack', sid: spells[spells.length - 1].sid };
     }
 
-    c.heat -= stats.cost;
+    spendHeat(c, stats.cost, stats.def);
     c.hand.splice(idx, 1);
-    c.discardPile.push(cardInst);
+    if (!deferSpell) c.discardPile.push(cardInst);
     c.cardsPlayedThisTurn += 1;
     emitFx({ kind: 'play', cardId: cardInst.id, enh: (cardInst.enhancements || []).slice() });
     if (c.subPhase !== 'player') pushLog(c, `You respond with ${stats.def.name}`);
@@ -2010,6 +2106,7 @@
         unit.atk += c.playerBoard.length;
       }
       c.playerBoard.push(unit);
+      if (c.kind === 'duel') c.duelCards[unit.uid] = cardInst;
       pushLog(c, `Summoned ${unit.name}`);
       fireEvent(run, 'cat_enters', { unit }, rng);
       emitFx({ target: 'ally', uid: unit.uid, kind: 'cast', tint: COLORS[stats.def.color].glow });
@@ -2043,24 +2140,14 @@
         }
       }
     } else {
-      const target = { boss: 'boss', enemy_creature: 'enemy', friendly_creature: 'ally' }[targetRef?.kind] || 'player';
-      emitFx({ target, uid: targetRef?.uid, kind: 'cast', tint: COLORS[stats.def.color].glow });
-      let casts = stats.triggerCount;
-      if (stats.def.kind === 'spell') {
-        c.spellsCastThisTurn += 1;
-        if (c.spellsCastThisTurn === 1 && hasRelic(run, 'double_skillet')) {
-          casts += 1;
-          emitFx({ target: 'ally', text: '🔥 2× SPELL!', kind: 'coin' });
+      if (deferSpell) {
+        if (stats.def.kind === 'spell') {
+          c.spellsCastThisTurn += 1;
+          fireEvent(run, 'spell', { def: stats.def }, rng);
+          if (stats.def.instant) fireEvent(run, 'instant', { def: stats.def }, rng);
         }
-      }
-      for (let t = 0; t < casts; t += 1) {
-        if (run.phase !== 'combat') break;
-        applyCardEffect(run, cardInst, stats, targetRef, rng);
-      }
-      if (stats.def.kind === 'spell') {
-        fireEvent(run, 'spell', { def: stats.def }, rng);
-        if (stats.def.instant) fireEvent(run, 'instant', { def: stats.def }, rng);
-      }
+        deferSpell({ card: cardInst, stats, target: targetRef });
+      } else resolveCardSpell(run, cardInst, stats, targetRef, rng);
     }
 
     if (stats.def.color === 'mozzarella' && hasRelic(run, 'stretchy_cheese')) {
@@ -2100,7 +2187,7 @@
     if (ab.target === 'any_enemy' && (!targetRef || (targetRef.kind !== 'boss' && !c.bossBoard.some(x => x.uid === targetRef.uid)))) {
       return { ok: false, reason: 'Tap the Boss or an enemy minion' };
     }
-    c.heat -= ab.cost;
+    spendHeat(c, ab.cost);
     if (ab.tap) u.tapped = true;
     if (ab.once) u.usedTurn = c.turnId;
     if (ab.counters) u.counters -= ab.counters;
@@ -2135,10 +2222,33 @@
     return targetRef.kind === 'enemy_creature' && combat.bossBoard.some(u => u.uid === targetRef.uid);
   }
 
-  function resolveCreatureClash(run, attacker, defender, attackerIsPlayer) {
+  function moveDuelCard(c, uid, bounce = false) {
+    const card = c.duelCards[uid];
+    if (!card) return;
+    delete c.duelCards[uid];
+    if (bounce && c.hand.length < MAX_HAND) c.hand.push(card);
+    else c.discardPile.push(card);
+  }
+
+  function damageDuelWalker(run, uid, amount) {
+    const c = run.combat;
+    const enemy = c.duelRival.combat;
+    const walker = enemy.walkers.find(unit => unit.uid === uid);
+    if (!walker) return 0;
+    walker.loyalty -= amount;
+    if (walker.loyalty <= 0) {
+      moveDuelCard(enemy, uid);
+      enemy.walkers = enemy.walkers.filter(unit => unit.uid !== uid);
+      c.bossBoard = c.bossBoard.filter(unit => unit.walkerUid !== uid);
+    }
+    return amount;
+  }
+
+  function resolveCreatureClash(run, attacker, defender, attackerIsPlayer, walkerTarget = null) {
     const c = run.combat;
     const atkDmg = attackerIsPlayer ? effectiveCreatureDamage(attacker, run, false) : Math.max(0, attacker.atk);
-    const defDmg = attackerIsPlayer ? Math.max(0, defender.atk) : effectiveCreatureDamage(defender, run, false);
+    const defDmg = !attackerIsPlayer ? effectiveCreatureDamage(defender, run, false)
+      : c.duelRival ? effectiveCreatureDamage(defender, c.duelRival, false) : Math.max(0, defender.atk);
     const atkFS = attacker.kw.includes('first_strike');
     const defFS = defender.kw.includes('first_strike');
     const atkDT = attacker.kw.includes('deathtouch');
@@ -2181,7 +2291,8 @@
     }
 
     if (atkTrample && trampleOverflow > 0 && defender.hp <= 0) {
-      if (attackerIsPlayer) dealDamageToBoss(run, trampleOverflow, `${attacker.name} Trample`, true);
+      if (walkerTarget) damageDuelWalker(run, walkerTarget, trampleOverflow);
+      else if (attackerIsPlayer) dealDamageToBoss(run, trampleOverflow, `${attacker.name} Trample`, true);
       else dealDamageToPlayer(run, trampleOverflow, `${attacker.name} Trample`);
     }
 
@@ -2994,6 +3105,7 @@
     c.turn += 1;
     c.turnId += 1;
     c.heat = Math.max(0, c.maxHeat - (c.heatTax || 0));
+    if (c.mana) refillMana(c);
     c.heatTax = 0;
     c.cardsPlayedThisTurn = 0;
     c.spellsCastThisTurn = 0;
@@ -3487,6 +3599,9 @@
   }
 
   window.KdsCardsEngine = {
+    MANA_COLORS, manaPips, DUEL_FOE, beginPlayerTurn, drawCards,
+    resolveCardSpell, fireAttackTrigger, damageDuelWalker, moveDuelCard,
+    resolveCreatureClash, dealDamageToBoss, healPlayer, isReadyAttacker,
     COLORS,
     KEYWORDS,
     ENHANCEMENTS,
@@ -3592,6 +3707,7 @@
     getVolume,
     getSoundsEnabled,
     openSettings,
+    listDecks = () => [],
   }) {
     const byId = id => document.getElementById(id);
     const panel = byId('kds-cards-panel');
@@ -3643,6 +3759,7 @@
     }
 
     _fxHook = (fx) => {
+      if (panel.hidden) return;
       if (fx.kind === 'strike' || fx.kind === 'play') {
         pendingMoves.push(fx);
         if (pendingMoves.length > 24) pendingMoves.shift();
@@ -3963,17 +4080,12 @@
       }).join('');
       seenHandUids = nextHandUids;
 
-      const named = uid => (unitOf(uid) || {}).name || '';
       const pantryReady = inMain && c.hand.some(inst => isPantry(inst) && !playability(run, inst));
       const topOfStack = c.stack[c.stack.length - 1];
-      const statusText = toastMsg || (handCard ? `Choose a target for ${handStats.def.name}`
-        : abilityDef ? `Choose a target for ${abilityDef.name}`
-        : inBoss ? (topOfStack ? 'Your priority: respond, or let it resolve' : 'Your priority: respond, or pass')
-        : inReact ? `${clashes ? 'Blockers are in.' : 'Nothing blocks.'} Cast an instant, or deal damage.`
-          : inBlock ? (selectedBlockerUid ? `${named(selectedBlockerUid)}: choose the attacker to stop`
-            : selectedIncomingUid ? `Choose a cat to block ${named(selectedIncomingUid)}`
-              : c.log[c.log.length - 1] || '')
-            : c.log[c.log.length - 1] || '');
+      const statusText = toastMsg || (handCard ? handStats.def.name
+        : abilityDef ? abilityDef.name
+          : inBoss ? (topOfStack ? topOfStack.name : 'Your priority')
+            : inReact ? 'Damage step' : inBlock ? 'Blockers' : '');
       const hasReadyAttackers = !inInstant && c.playerBoard.some(isReadyAttacker);
       const canMulligan = !inInstant && c.turn === 1 && !c.mulliganUsed && c.cardsPlayedThisTurn === 0 && !c.pantryDropped && declared.length === 0;
 
@@ -4006,7 +4118,7 @@
 
     function renderScreen() {
       const views = hdRenderer.views;
-      if (!run || pausedAtMap) { body.innerHTML = views.title(pausedAtMap); return; }
+      if (!run || pausedAtMap) { body.innerHTML = views.title(pausedAtMap, listDecks()); return; }
       if (run.phase === 'combat') { renderCombat(); return; }
       if (run.phase === 'victory' || run.phase === 'defeat') { body.innerHTML = views.end({ run }); return; }
       const screen = { run, toast: toastMsg, modal: deckModalHtml() };
@@ -4043,6 +4155,7 @@
     }
 
     function render() {
+      if (panel.hidden) return;
       renderTopBar();
       panel.classList.toggle('is-hd', !!hdRenderer);
       if (!hdRenderer) {
@@ -4296,7 +4409,6 @@
         const next = { all: 'key', key: 'off', off: 'all' }[getStopMode()] || 'all';
         setStopMode(next);
         try { localStorage.setItem('kds_cards_stops', next); } catch (err) { /* ignore */ }
-        flashToast({ all: 'Stops: every step where you could respond', key: 'Stops: only Boss spells and before damage', off: 'Stops off: no pauses on the Boss\'s turn' }[next]);
         render();
       } else if (action === 'tap-boss') {
         if (selectedAbilityUid) aimAbility({ kind: 'boss' }, sfxHit);
@@ -4378,9 +4490,7 @@
         done(res, sound);
       };
       if (action === 'travel') {
-        const stop = nodeById(run, id);
         if (!availableNodes(run).includes(id)) {
-          if (stop) flashToast(`${STOPS[stop.type].name}: ${STOPS[stop.type].tip}`);
           render();
         } else move(travelTo(run, id));
       } else if (action === 'leave-stop') move(leaveStop(run));
@@ -4419,7 +4529,8 @@
         return;
       }
       if (action === 'start-run') {
-        run = createRun(btn.dataset.starter);
+        const deck = listDecks().find(d => d.id === btn.dataset.starter);
+        run = createRun(deck || btn.dataset.starter);
         leaveScreen();
         sfxPlay();
         saveRun();
@@ -4487,7 +4598,14 @@
 
     loadHd();
     render();
-    return { handleBack };
+    return {
+      handleBack,
+      setVisible(visible) {
+        panel.hidden = !visible;
+        if (visible) render();
+        else hdRenderer?.unmount();
+      },
+    };
   }
 
   window.initKdsCards = initKdsCards;
