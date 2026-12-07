@@ -21,30 +21,54 @@ $apkSigner = Join-Path $env:ANDROID_HOME 'build-tools/36.0.0/apksigner.bat'
 foreach ($path in $signingStore, $passwordPath, $apkSigner) {
     if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing release build dependency: $path" }
 }
+foreach ($cmd in 'cargo', 'cargo-ndk') {
+    if (!(Get-Command $cmd -ErrorAction SilentlyContinue)) { throw "Missing release build tool on PATH: $cmd" }
+}
 
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
-    node --test
-    if ($LASTEXITCODE) { throw 'Game tests failed.' }
+    & cargo test
+    if ($LASTEXITCODE) { throw 'Rust test suite failed.' }
 
+    $output = New-Item -ItemType Directory -Force -Path "build/release-assets/$Tag"
+
+    # Build standalone portable Windows executable
+    try {
+        $env:MPC_VERSION_NAME = $versionName
+        $env:MPC_VERSION_CODE = "$versionCode"
+        $env:MPC_RELEASE_BUILD = '1'
+        & cargo build --release --bin MagicPizzaCats --target x86_64-pc-windows-msvc
+        if ($LASTEXITCODE) { throw 'Windows release build failed.' }
+    } finally {
+        Remove-Item Env:MPC_VERSION_NAME,Env:MPC_VERSION_CODE,Env:MPC_RELEASE_BUILD -ErrorAction SilentlyContinue
+    }
+
+    $winSrc = 'target/x86_64-pc-windows-msvc/release/MagicPizzaCats.exe'
+    $winDst = Join-Path $output.FullName "MagicPizzaCats-Windows-$Tag.exe"
+    Copy-Item -LiteralPath $winSrc -Destination $winDst -Force
+    $header = [System.IO.File]::ReadAllBytes($winDst)
+    if ($header.Length -lt 64 -or $header[0] -ne 0x4D -or $header[1] -ne 0x5A) {
+        throw "Windows release binary verification failed: $winDst"
+    }
+
+    # Build signed Android release APK and debug APK
     $password = Get-Content -LiteralPath $passwordPath -Raw | ConvertTo-SecureString
     try {
         $env:MPC_SIGNING_STORE = $signingStore
         $env:MPC_SIGNING_KEY_ALIAS = 'magic-pizza-cats'
         $env:MPC_SIGNING_STORE_PASSWORD = [Net.NetworkCredential]::new('', $password).Password
         $env:MPC_SIGNING_KEY_PASSWORD = $env:MPC_SIGNING_STORE_PASSWORD
-        & ./gradlew.bat --no-daemon --console=plain testDebugUnitTest assembleDebug assembleRelease "-PversionName=$versionName" "-PversionCode=$versionCode"
+        & ./gradlew.bat --no-daemon --console=plain assembleDebug assembleRelease "-PversionName=$versionName" "-PversionCode=$versionCode"
         if ($LASTEXITCODE) { throw 'Android release build failed.' }
     } finally {
         $password.Dispose()
         Remove-Item Env:MPC_SIGNING_STORE,Env:MPC_SIGNING_KEY_ALIAS,Env:MPC_SIGNING_STORE_PASSWORD,Env:MPC_SIGNING_KEY_PASSWORD -ErrorAction SilentlyContinue
     }
 
-    $output = New-Item -ItemType Directory -Force -Path "build/release-assets/$Tag"
-    $base = Join-Path $output.FullName "MagicPizzaCats-Android-$Tag"
-    Copy-Item -LiteralPath 'app/build/outputs/apk/release/app-release.apk' -Destination "$base.apk" -Force
-    Copy-Item -LiteralPath 'app/build/outputs/apk/debug/app-debug.apk' -Destination "$base-debug.apk" -Force
-    foreach ($apk in "$base.apk", "$base-debug.apk") {
+    $androidBase = Join-Path $output.FullName "MagicPizzaCats-Android-$Tag"
+    Copy-Item -LiteralPath 'app/build/outputs/apk/release/app-release.apk' -Destination "$androidBase.apk" -Force
+    Copy-Item -LiteralPath 'app/build/outputs/apk/debug/app-debug.apk' -Destination "$androidBase-debug.apk" -Force
+    foreach ($apk in "$androidBase.apk", "$androidBase-debug.apk") {
         & $apkSigner verify --print-certs $apk
         if ($LASTEXITCODE) { throw "APK signature verification failed: $apk" }
     }

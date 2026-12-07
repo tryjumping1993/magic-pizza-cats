@@ -1,49 +1,63 @@
 # Magic Pizza Cats
 
-Magic Pizza Cats is an Android deck-builder with a five-act offline Adventure and two-player online Duels.
+Magic Pizza Cats is a pure-Rust deck-builder for **Windows** and **Android** with a five-act offline Adventure and two-player online Duels.
 
-- **Adventure** uses a starter or saved custom deck. The game saves your current run on the device.
+- **Adventure** uses a starter or saved custom deck. The game saves your current run locally.
 - **Decks** opens the collection and deck builder. Save 16 cards, including 6–10 Pantry cards, for either mode.
 - **Duel** lets one player host and share a room code. The second player joins with their own deck. The host validates moves, and each player sees only their own hand.
 - **Help** covers combat, deck limits, and the five ingredient mana colors. Pantry cards create colored Heat and the oven supplies one wild mana each turn.
 
-Duels use WebRTC with PeerJS Cloud for signaling and relay where needed, so both players need internet access and a compatible WebView. A match ends when its peer connection closes. The bundled PeerJS 1.5.5 client is MIT-licensed. [PeerJS](https://peerjs.com/client/getting-started)
+Duels use pure-Rust WebRTC (`webrtc-rs`) with PeerJS Cloud (`0.peerjs.com`) for signaling, enabling cross-platform Windows and Android matches. A match ends when its peer connection closes.
 
 ## Build and install
 
-Install JDK 21, Android SDK Platform 36, Android SDK Build Tools 36.0.0, and Node.js 24. Set `JAVA_HOME` and `ANDROID_HOME` for the local toolchain. The app runs on Android 8.0 (API 26) and newer with an up-to-date Android System WebView.
+Install Rust (stable with `x86_64-pc-windows-msvc`, `aarch64-linux-android`, and `x86_64-linux-android` targets), `cargo-ndk`, Visual Studio Build Tools (MSVC), JDK 21, Android SDK Platform 36, Android SDK Build Tools 36.0.0, and an Android NDK. Set `JAVA_HOME` and `ANDROID_HOME` for Android builds. The Android app runs on Android 8.0 (API 26) and newer with OpenGL ES 3.0.
 
 From the repository root on Windows:
 
 ```powershell
-node --test
-.\gradlew.bat testDebugUnitTest assembleDebug
+cargo test
+cargo build --release --bin MagicPizzaCats
+.\gradlew.bat assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Use `./gradlew` on macOS or Linux. The Gradle wrapper downloads Gradle on the first run.
+The standalone portable Windows executable is written to `target/release/MagicPizzaCats.exe`.
 
 ## Project layout
 
-- `app/src/main/assets/game/` contains the game engine, five acts, renderer, procedural sprites, and standalone web entry point.
-- `app/src/main/kotlin/` contains the Android activity. It serves packaged game assets through AndroidX WebKit and handles the immersive window and Back button.
-- `tests/` contains the Node.js rules and renderer suite.
-- `docs/icon/` contains the 512px launcher artwork. To regenerate it and the adaptive-icon resources, run `python scripts/generate-icon.py` with Pillow installed.
+- `src/engine/` contains the pure-Rust card engine (91 cards, 5 acts, 19 relics, 13 events, 10 dark Walkers), deck library, combat rules, save migration, and Duel state machine.
+- `src/art/` contains the deterministic 16-bit procedural pixel art rasterizer (all 92 card artworks, 47 foe/boss artworks, 15 scenes, 17 UI glyphs, bloom compositor, and `egui` GPU texture atlas).
+- `src/ui/` contains the native `egui`/`eframe` user interface and HD-2D combat motion engine.
+- `src/audio.rs` contains the procedural `cpal` SFX synthesizer.
+- `src/net/` contains PeerJS Cloud WebSocket signaling and WebRTC DataChannel networking for online Duels.
+- `src/updater/` and `src/platform/` contain the GitHub Releases in-app updater and Windows/Android OS integrations (including Android JNI APK verification and installer launch).
+- `app/` contains the minimal Android `NativeActivity` + `FileProvider` Gradle wrapper and adaptive launcher icons.
+- `assets/` contains the embedded TTF fonts (`Jersey 15`, `Press Start 2P`, `Silkscreen`) and Windows/window icon assets.
+- `tests/` contains the Rust integration test suite for the game engine, procedural art coverage, and GitHub release updater.
 
-Android saves the current run and settings in the app's WebView storage. They persist when the app is closed and reopened. Clearing app data removes those saves.
+Saves and settings are stored locally (`%LOCALAPPDATA%\MagicPizzaCats` on Windows; internal app storage on Android).
 
 ## In-app updates
 
-The signed Android app checks the public GitHub Releases feed on startup and when it returns to the foreground. After a successful check, automatic checks pause for six hours. When a newer release is available, the app downloads and verifies the APK in the background. Tap the install button on the home screen or under **App updates** in Settings, then confirm in Android's installer. Android may ask you to allow installs from Magic Pizza Cats the first time.
+Release builds on both **Windows** and **Android** check the public GitHub Releases feed on startup. After a successful check, automatic checks pause for six hours. When a newer release is available, the app downloads and verifies the platform release binary (`MagicPizzaCats-Windows-vX.Y.Z.exe` or `MagicPizzaCats-Android-vX.Y.Z.apk`) via SHA-256 in the background.
 
-Settings also has **Check now**. The updater accepts an APK for the current package with the same signing certificate and a higher version code. Players on earlier versions need to install v0.1.1 or later once.
+- On **Windows**, clicking **Install update** swaps the executable in place and restarts into the new version.
+- On **Android**, the updater also verifies the APK's package name, version code, and signing certificate via Android's `PackageManager` before opening Android's installer.
+
+Settings also has **Check now**.
 
 ## GitHub builds and releases
 
-Use the **Android build** workflow to build a debug APK on a GitHub-hosted Windows runner. Download the APK from the run's artifacts.
+Use the **Dev build** workflow (`android.yml`) to build a Windows dev `.exe` and an Android debug `.apk` on a GitHub-hosted Windows runner.
 
-A push of a version tag such as v0.1.0 automatically builds on the self-hosted Windows runner and publishes a GitHub Release with the signed release APK and a debug APK. Version codes use X × 1,000,000 + Y × 1,000 + Z. The tag must include the release workflow.
+A push of a version tag such as `v0.2.0` automatically builds on the self-hosted Windows runner and publishes a GitHub Release with:
+- `MagicPizzaCats-Windows-vX.Y.Z.exe` (standalone portable executable)
+- `MagicPizzaCats-Android-vX.Y.Z.apk` (signed release APK)
+- `MagicPizzaCats-Android-vX.Y.Z-debug.apk` (debug APK)
 
-On the release PC, run scripts/setup-runner.ps1 from PowerShell 7 to provision the dedicated runner with the existing JDK, Android SDK, and Node.js. Its Windows scheduled task starts at sign-in. The runner accepts version-tag pushes for this repository and workflow.
+Version codes use `X × 1,000,000 + Y × 1,000 + Z`.
 
-See [Release runner](docs/release-runner.md) for maintenance and signing-key backup. See [Android port notes](docs/android-port.md) for provenance and the artifact naming convention.
+On the release PC, re-run `scripts/setup-runner.ps1` from PowerShell 7 after upgrading to Rust so the runner's `runner-paths.json` includes `.cargo\bin` (`cargo`, `rustc`, `cargo-ndk`).
+
+See [Release runner](docs/release-runner.md) for maintenance and signing-key backup. See [Android & Windows port notes](docs/android-port.md) for provenance and artifact naming conventions.

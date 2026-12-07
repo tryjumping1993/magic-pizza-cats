@@ -6,6 +6,7 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parents[1]
 DRAWABLE = ROOT / "app/src/main/res/drawable"
 SOURCE = ROOT / "docs/icon"
+RUST_ICON = ROOT / "assets/icon"
 SIZE = 36
 BACKGROUND = "#35211a"
 
@@ -88,9 +89,17 @@ def write_vector(name, monochrome=False):
 
 DRAWABLE.mkdir(parents=True, exist_ok=True)
 SOURCE.mkdir(parents=True, exist_ok=True)
+RUST_ICON.mkdir(parents=True, exist_ok=True)
 write_vector("icon_foreground")
 write_vector("icon_monochrome", monochrome=True)
 
 icon = Image.new("RGB", (SIZE, SIZE), BACKGROUND)
 icon.paste(art, mask=art.getchannel("A"))
-icon.resize((512, 512), Image.Resampling.NEAREST).save(SOURCE / "magic-pizza-cats-512.png")
+big = icon.resize((512, 512), Image.Resampling.NEAREST)
+big.save(SOURCE / "magic-pizza-cats-512.png")
+big.save(RUST_ICON / "magic-pizza-cats-512.png")
+big.save(
+    RUST_ICON / "magic-pizza-cats.ico",
+    format="ICO",
+    sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)],
+)

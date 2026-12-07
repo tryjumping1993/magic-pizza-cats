@@ -1,4 +1,4 @@
-name: Android build
+name: Dev build
 
 on:
   workflow_dispatch:
@@ -10,7 +10,7 @@ jobs:
   build:
     if: github.repository == 'tryjumping1993/magic-pizza-cats'
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         shell: pwsh
@@ -22,21 +22,36 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: '24'
 
-      - name: Install Android SDK packages
+      - name: Install Rust targets and cargo-ndk
         run: |
-          & "$env:ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat" 'platforms;android-36' 'build-tools;36.0.0'
+          rustup target add x86_64-pc-windows-msvc aarch64-linux-android x86_64-linux-android
+          if ($LASTEXITCODE) { throw 'Rust target installation failed.' }
+          if (!(Get-Command cargo-ndk -ErrorAction SilentlyContinue)) {
+            cargo install cargo-ndk --locked
+            if ($LASTEXITCODE) { throw 'cargo-ndk installation failed.' }
+          }
+
+      - name: Install Android SDK and NDK packages
+        run: |
+          & "$env:ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat" 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
           if ($LASTEXITCODE) { throw 'Android SDK setup failed.' }
 
-      - name: Test game
-        run: node --test
+      - name: Test Rust engine, art, and updater
+        run: cargo test
 
-      - name: Build and verify debug APK
+      - name: Build Windows dev executable
         run: |
-          .\gradlew.bat --no-daemon --console=plain testDebugUnitTest assembleDebug "-PversionName=dev.$env:GITHUB_RUN_NUMBER" "-PversionCode=$env:GITHUB_RUN_NUMBER"
+          $env:MPC_VERSION_NAME = "dev.$env:GITHUB_RUN_NUMBER"
+          $env:MPC_VERSION_CODE = "$env:GITHUB_RUN_NUMBER"
+          $env:MPC_RELEASE_BUILD = '0'
+          cargo build --release --bin MagicPizzaCats --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE) { throw 'Windows build failed.' }
+          Copy-Item target/x86_64-pc-windows-msvc/release/MagicPizzaCats.exe "MagicPizzaCats-Windows-dev.$env:GITHUB_RUN_NUMBER.exe"
+
+      - name: Build and verify Android debug APK
+        run: |
+          .\gradlew.bat --no-daemon --console=plain assembleDebug "-PversionName=dev.$env:GITHUB_RUN_NUMBER" "-PversionCode=$env:GITHUB_RUN_NUMBER"
           if ($LASTEXITCODE) { throw 'Android debug build failed.' }
 
           $apk = "MagicPizzaCats-Android-dev.$env:GITHUB_RUN_NUMBER-debug.apk"
@@ -46,6 +61,8 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: MagicPizzaCats-Android-dev.${{ github.run_number }}
-          path: MagicPizzaCats-Android-dev.*-debug.apk
+          name: MagicPizzaCats-dev.${{ github.run_number }}
+          path: |
+            MagicPizzaCats-Android-dev.*-debug.apk
+            MagicPizzaCats-Windows-dev.*.exe
           if-no-files-found: error

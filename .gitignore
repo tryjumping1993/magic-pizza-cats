@@ -2,11 +2,14 @@
 /.idea/
 /.kotlin/
 /build/
+/target/
 **/build/
+/app/src/main/jniLibs/
 /local.properties
 *.iml
 *.apk
 *.aab
+*.exe
 *.jks
 *.keystore
 *.p12

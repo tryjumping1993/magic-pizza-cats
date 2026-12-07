@@ -1,9 +1,10 @@
-# Requires GitHub CLI authorization for the app repository and an installed Android toolchain.
+# Requires GitHub CLI authorization for the app repository and installed Rust + Android toolchains.
 [CmdletBinding()]
 param(
     [string] $RunnerRoot = 'Z:\magic-pizza-cats-runner',
     [string] $JavaHome = 'Z:\jdk',
     [string] $AndroidHome = 'Z:\android-sdk',
+    [string] $CargoBin = (Join-Path $env:USERPROFILE '.cargo\bin'),
     [string] $PowerShell = 'Z:\pb\pwsh\pwsh.exe'
 )
 
@@ -15,12 +16,17 @@ $taskName = 'MagicPizzaCats-GitHub-Runner'
 $tools = @(
     (Join-Path $env:ProgramFiles 'Git\cmd\git.exe')
     (Join-Path $env:ProgramFiles 'GitHub CLI\gh.exe')
-    (Join-Path $env:ProgramFiles 'nodejs\node.exe')
+    (Join-Path $CargoBin 'cargo.exe')
+    (Join-Path $CargoBin 'rustc.exe')
+    (Join-Path $CargoBin 'cargo-ndk.exe')
 )
 
 foreach ($path in @($PowerShell, "$JavaHome/bin/java.exe", "$JavaHome/bin/keytool.exe",
         "$AndroidHome/platforms/android-36/android.jar", "$AndroidHome/build-tools/36.0.0/apksigner.bat") + $tools) {
     if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing runner dependency: $path" }
+}
+if (!(Get-ChildItem (Join-Path $AndroidHome 'ndk') -Directory -ErrorAction SilentlyContinue)) {
+    throw "Missing Android NDK under $AndroidHome/ndk"
 }
 $gh = $tools[1]
 
@@ -65,7 +71,7 @@ foreach ($sid in @($identity.User, [Security.Principal.SecurityIdentifier]::new(
     $permissions.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new(
         $sid, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))
 }
-Set-Acl -LiteralPath $signingDir -AclObject $permissions
+[System.IO.FileSystemAclExtensions]::SetAccessControl((Get-Item -LiteralPath $signingDir), $permissions)
 
 $key = Join-Path $signingDir 'release.p12'
 $passwordPath = Join-Path $signingDir 'password.dpapi'
@@ -95,11 +101,12 @@ if (!(Test-Path -LiteralPath $key)) {
 
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'require-release-tag.ps1') -Destination $configDir
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'start-runner.ps1') -Destination $RunnerRoot
+$toolDirs = @($tools | ForEach-Object { Split-Path -Parent $_ } | Select-Object -Unique)
 @{
     javaHome = $JavaHome
     androidHome = $AndroidHome
     gradleHome = $gradleDir
-    toolDirectories = @($tools | ForEach-Object { Split-Path -Parent $_ })
+    toolDirectories = $toolDirs
 } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $configDir 'runner-paths.json') -Encoding utf8
 
 $metadataPath = Join-Path $runnerDir '.runner'
